@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { decodeWorkout } from '@/lib/shareWorkout'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { computeTotalTime, formatDuration, generateId } from '@/lib/workoutUtils'
+import { goHome } from '@/lib/nav'
 
 function ShareContent() {
   const params = useSearchParams()
@@ -19,7 +20,7 @@ function ShareContent() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[100dvh] px-6 text-center" style={{ backgroundColor: '#0c0c0f' }}>
         <p className="text-white/50 text-base mb-2">Invalid or expired link</p>
-        <button onClick={() => router.push('/')} className="text-white/30 text-sm mt-4 hover:text-white/50 transition-colors">
+        <button onClick={() => goHome(router)} className="text-white/30 text-sm mt-4 hover:text-white/50 transition-colors">
           Go home
         </button>
       </div>
@@ -33,7 +34,7 @@ function ShareContent() {
     const newWorkout = { ...workout, id: generateId(), createdAt: Date.now() }
     addWorkout(newWorkout)
     setImported(true)
-    setTimeout(() => router.push(`/workout/${newWorkout.id}`), 800)
+    setTimeout(() => router.replace(`/workout/${newWorkout.id}`), 800)
   }
 
   return (
@@ -98,7 +99,7 @@ function ShareContent() {
         )}
 
         <button
-          onClick={() => router.push('/')}
+          onClick={() => goHome(router)}
           className="mt-4 text-white/25 text-sm hover:text-white/45 transition-colors"
         >
           My workouts

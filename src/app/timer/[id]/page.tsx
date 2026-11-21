@@ -1,9 +1,11 @@
 'use client'
 
-import { use, useState, useEffect } from 'react'
+import { use, useEffect, useSyncExternalStore } from 'react'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { TimerDisplay } from '@/components/timer/TimerDisplay'
 import { useRouter } from 'next/navigation'
+
+const subscribeHydration = (cb: () => void) => useWorkoutStore.persist.onFinishHydration(cb)
 
 interface Props {
   params: Promise<{ id: string }>
@@ -17,12 +19,8 @@ export default function TimerPage({ params }: Props) {
   // Zustand v5 persist rehydrates asynchronously. On the first render the store
   // holds DEFAULT_WORKOUTS, so `workout` is undefined even for valid IDs.
   // We must wait for hydration before deciding the workout doesn't exist.
-  const [hydrated, setHydrated] = useState(() => useWorkoutStore.persist?.hasHydrated() ?? false)
-
-  useEffect(() => {
-    if (hydrated) return
-    return useWorkoutStore.persist.onFinishHydration(() => setHydrated(true))
-  }, [hydrated])
+  // Server snapshot is false so the first client render matches the server HTML
+  const hydrated = useSyncExternalStore(subscribeHydration, () => useWorkoutStore.persist.hasHydrated(), () => false)
 
   useEffect(() => {
     if (hydrated && !workout) router.replace('/')

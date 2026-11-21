@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation'
 import { useTimer } from '@/hooks/useTimer'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { initAudio, setSoundEnabled, setVoiceEnabled as setAudioVoiceEnabled, setTimingDebug, subscribeTimingLog, getTimingLog } from '@/lib/audio'
-import { formatDuration, usesGroups, notesWithSets, PACE_COLOR, PACE_LABEL } from '@/lib/workoutUtils'
+import { formatDuration, usesGroups, PACE_COLOR, PACE_LABEL } from '@/lib/workoutUtils'
 import { haptic } from '@/lib/haptics'
 import { useWorkoutStore } from '@/store/workoutStore'
 import type { Workout, Phase } from '@/types/workout'
+import { goHome } from '@/lib/nav'
 
 function formatTime(seconds: number) {
   const m = Math.floor(seconds / 60)
@@ -22,6 +23,24 @@ const NAME_SIZES = { lg: ['text-3xl', 'text-2xl', 'text-xl'], md: ['text-2xl', '
 function nameClass(text: string, scale: keyof typeof NAME_SIZES) {
   const step = text.length <= 22 ? 0 : text.length <= 40 ? 1 : 2
   return `${NAME_SIZES[scale][step]} line-clamp-2 break-words`
+}
+
+// "8–10 reps" in a name (or failing that, its notes) gets its own line on desktop
+const REPS_RE = /(\d+(?:\s*[–-]\s*\d+)?)\s*reps?\b/i
+function splitReps(name: string, notes?: string) {
+  const m = name.match(REPS_RE)
+  if (m) {
+    const title = name.replace(m[0], '').replace(/\(\s*\)/g, '').replace(/^[\s·,–—-]+|[\s·,–—(-]+$/g, '').trim()
+    return { title: title || name, reps: m[0] }
+  }
+  return { title: name, reps: notes?.match(REPS_RE)?.[0] }
+}
+
+// Desktop focus name: as big as possible within two lines
+function focusSize(text: string) {
+  if (text.length <= 18) return 'clamp(44px, 4.6vw, 76px)'
+  if (text.length <= 32) return 'clamp(36px, 3.6vw, 62px)'
+  return 'clamp(28px, 2.7vw, 48px)'
 }
 
 function TimingDebugPanel() {
@@ -102,9 +121,31 @@ export function TimerDisplay({ workout }: Props) {
   const handleSkipNext = () => { haptic('tap'); timer.skipToNext() }
   const handleSkipPrev = () => { haptic('tap'); timer.skipToPrev() }
   const handleSkipSuperset = () => { haptic('tap'); timer.skipToNextBreak() }
-  const handleQuit = () => { timer.reset(); router.push('/') }
+  const handleQuit = () => { timer.reset(); goHome(router) }
 
   const isSkippable = timer.phase === 'rest' || timer.phase === 'break'
+
+  // Desktop keyboard shortcuts: Space play/pause, arrows skip
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!window.matchMedia('(min-width: 1024px)').matches || showQuitConfirm) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      if (e.code === 'Space') {
+        e.preventDefault()
+        // A focused button would also "click" on Space and toggle twice
+        if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
+        if (!e.repeat) handleToggle()
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault(); handleSkipNext()
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault(); handleSkipPrev()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   const ringProgress = timer.isComplete ? 0 : timer.totalTime > 0 ? 1 - timer.timeRemaining / timer.totalTime : 0
   const dashOffset = CIRCUMFERENCE * ringProgress
@@ -200,6 +241,161 @@ export function TimerDisplay({ workout }: Props) {
     </div>
   )
 
+  // ── Desktop right column ──────────────────────────────────────────────────
+  // One focus text: the current exercise while working, otherwise the one coming up
+  const segs = timer.segments
+  const groups = workout.exerciseGroups ?? []
+  const findWork = (from: number) => {
+    for (let i = Math.max(0, from); i < segs.length; i++) if (segs[i].phase === 'work') return i
+    return -1
+  }
+  const nextAfter = (i: number) => hasGroups ? findWork(i + 1) : (i + 1 < segs.length ? i + 1 : -1)
+  const focusIdx = timer.phase === 'work' ? timer.segmentIndex
+    : timer.phase === 'cooldown' ? -1
+    : findWork(timer.segmentIndex)
+  const focusSeg = focusIdx >= 0 ? segs[focusIdx] : undefined
+  const focusEx = focusSeg && hasGroups ? groups[focusSeg.groupIndex]?.exercises?.[focusSeg.exerciseIndex] : undefined
+  const focus = focusSeg
+    ? splitReps(hasGroups ? focusSeg.label : 'Work', focusEx?.notes)
+    : { title: PHASE_CONFIG[timer.phase].label, reps: undefined }
+  const focusColor = focusEx?.pace ? PACE_COLOR[focusEx.pace] : accentColor
+  const focusTag = timer.phase === 'work' ? null
+    : timer.phase === 'idle' ? 'Up first'
+    : timer.phase === 'warmup' ? 'Get ready'
+    : timer.phase === 'rest' ? 'Rest'
+    : timer.phase === 'break' ? 'Break'
+    : null
+  const focusChips: string[] = []
+  if (focusSeg && hasGroups) {
+    const groupRounds = groups[focusSeg.groupIndex]?.rounds ?? workout.rounds
+    if (timer.totalGroups > 1) focusChips.push(`${isRun ? 'Block' : 'Superset'} ${focusSeg.groupIndex + 1}/${timer.totalGroups}`)
+    if (groupRounds > 1) focusChips.push(`Round ${focusSeg.round}/${groupRounds}`)
+  } else if (focusSeg) {
+    focusChips.push(`Round ${focusSeg.round}/${timer.totalRounds}`)
+    if (workout.intervals > 1) focusChips.push(`Interval ${focusSeg.exerciseIndex + 1}/${workout.intervals}`)
+  }
+  const upNextIdx = nextAfter(focusIdx >= 0 ? focusIdx : timer.segmentIndex)
+  const thenIdx = upNextIdx >= 0 ? nextAfter(upNextIdx) : -1
+
+  // Progress bar slices: one per superset/block (or per round for HIIT)
+  const slices: { start: number; dur: number }[] = []
+  {
+    let t = 0, lastKey = ''
+    for (const s of segs) {
+      const key = s.phase === 'warmup' || s.phase === 'cooldown' ? s.phase : String(hasGroups ? s.groupIndex : s.round)
+      if (key !== lastKey) { slices.push({ start: t, dur: 0 }); lastKey = key }
+      slices[slices.length - 1].dur += s.duration
+      t += s.duration
+    }
+  }
+
+  const desktopPanel = (
+    <div className="w-full max-w-[640px] flex flex-col" style={{ gap: 'clamp(20px, 2.6vh, 36px)' }}>
+      {/* Context chips */}
+      {focusChips.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {focusChips.map((c) => (
+            <span key={c} className="font-semibold tabular-nums rounded-full"
+              style={{ fontSize: 'clamp(16px, 1.4vw, 24px)', padding: '0.3em 0.8em', backgroundColor: `${accentColor}24`, color: accentColor }}>
+              {c}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Focus */}
+      <div>
+        {focusTag && (
+          <p className="font-semibold tracking-widest uppercase mb-2 transition-colors duration-500"
+            style={{ fontSize: 'clamp(16px, 1.4vw, 24px)', color }}>
+            {focusTag}
+          </p>
+        )}
+        <p className="text-white font-bold leading-[1.05] line-clamp-2 break-words"
+          style={{ fontSize: focusSize(focus.title), letterSpacing: '-0.02em' }}>
+          {focus.title}
+        </p>
+        {focus.reps && (
+          <p className="font-semibold mt-3 tabular-nums" style={{ fontSize: 'clamp(20px, 1.8vw, 30px)', color: focusColor }}>
+            {focus.reps}
+          </p>
+        )}
+      </div>
+
+      {/* Up next */}
+      <div className="rounded-3xl" style={{ padding: 'clamp(16px, 1.6vw, 28px)', backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+        <p className="text-white/35 uppercase tracking-widest font-semibold mb-1" style={{ fontSize: 'clamp(12px, 0.9vw, 15px)' }}>Next</p>
+        <div className="flex items-baseline justify-between gap-4">
+          <p className="text-white/85 font-semibold leading-tight line-clamp-2 break-words" style={{ fontSize: 'clamp(22px, 2vw, 32px)' }}>
+            {upNextIdx >= 0 ? segs[upNextIdx].label : 'Finish'}
+          </p>
+          {upNextIdx >= 0 && (
+            <span className="text-white/45 tabular-nums shrink-0" style={{ fontSize: 'clamp(20px, 1.7vw, 28px)' }}>
+              {formatTime(segs[upNextIdx].duration)}
+            </span>
+          )}
+        </div>
+        {thenIdx >= 0 && (
+          <p className="text-white/30 mt-2 truncate" style={{ fontSize: 'clamp(15px, 1.2vw, 20px)' }}>
+            Then {segs[thenIdx].label} · {formatTime(segs[thenIdx].duration)}
+          </p>
+        )}
+      </div>
+
+      {/* Controls */}
+      <div className="flex items-center justify-center" style={{ gap: 'clamp(28px, 3vw, 56px)' }}>
+        <button onClick={handleSkipPrev} aria-label="Previous (←)"
+          className="rounded-full flex items-center justify-center transition-all active:scale-90 hover:bg-white/12"
+          style={{ width: 'clamp(56px, 4.4vw, 80px)', height: 'clamp(56px, 4.4vw, 80px)', backgroundColor: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.55)' }}>
+          <svg width="42%" height="42%" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" /></svg>
+        </button>
+        <button onClick={handleToggle} aria-label={timer.isRunning ? 'Pause (Space)' : 'Play (Space)'}
+          className={`rounded-full flex items-center justify-center transition-all active:scale-95${timer.phase === 'idle' ? ' animate-pulse' : ''}`}
+          style={{ width: 'clamp(84px, 6.6vw, 120px)', height: 'clamp(84px, 6.6vw, 120px)', backgroundColor: color, boxShadow: `0 0 40px ${color}70` }}>
+          {timer.isRunning ? (
+            <svg width="34%" height="34%" viewBox="0 0 24 24" fill="#0a0a14">
+              <rect x="5" y="4" width="4" height="16" rx="1.5" /><rect x="15" y="4" width="4" height="16" rx="1.5" />
+            </svg>
+          ) : (
+            <svg width="34%" height="34%" viewBox="0 0 24 24" fill="#0a0a14"><path d="M6 4l14 8-14 8V4z" /></svg>
+          )}
+        </button>
+        <button onClick={handleSkipNext} aria-label="Next (→)"
+          className="rounded-full flex items-center justify-center transition-all active:scale-90 hover:bg-white/12"
+          style={{ width: 'clamp(56px, 4.4vw, 80px)', height: 'clamp(56px, 4.4vw, 80px)', backgroundColor: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.75)' }}>
+          <svg width="42%" height="42%" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6h2v12h-2z" /></svg>
+        </button>
+      </div>
+      {hasGroups && (timer.phase === 'break' || timer.phase === 'work' || timer.phase === 'rest') && (
+        <button onClick={handleSkipSuperset} className="self-center -mt-2 text-white/25 hover:text-white/50 tracking-wide transition-colors"
+          style={{ fontSize: 'clamp(13px, 1vw, 16px)' }}>
+          Skip {blockWord} →
+        </button>
+      )}
+
+      {/* Segmented progress */}
+      <div>
+        <div className="flex" style={{ gap: 5, height: 'clamp(10px, 0.8vw, 12px)' }}>
+          {slices.map((sl, i) => {
+            const fill = sl.dur > 0 ? Math.min(1, Math.max(0, (elapsed - sl.start) / sl.dur)) : 0
+            const isCurrent = elapsed >= sl.start && elapsed < sl.start + sl.dur
+            return (
+              <div key={i} className="h-full rounded-full overflow-hidden"
+                style={{ flexGrow: sl.dur, flexBasis: 0, minWidth: 8, backgroundColor: isCurrent ? `${color}2a` : 'rgba(255,255,255,0.08)' }}>
+                <div className="h-full rounded-full"
+                  style={{ width: `${fill * 100}%`, backgroundColor: isCurrent ? color : 'rgba(255,255,255,0.3)', transition: 'width 1s linear, background-color 0.5s ease' }} />
+              </div>
+            )
+          })}
+        </div>
+        <div className="flex justify-between mt-3 tabular-nums" style={{ fontSize: 'clamp(18px, 1.5vw, 26px)' }}>
+          <span className="text-white/45">{formatTime(elapsed)}</span>
+          <span className="text-white/45">−{formatTime(workoutRemaining)}</span>
+        </div>
+      </div>
+    </div>
+  )
+
   return (
     <div className="@container flex flex-col h-[100dvh] select-none relative overflow-hidden" style={{ backgroundColor: '#12121a' }}>
 
@@ -285,8 +481,15 @@ export function TimerDisplay({ workout }: Props) {
           )}
         </div>
 
+        {/* Desktop: large, readable-from-a-distance column */}
+        {!timer.isComplete && (
+          <div className="hidden @[1024px]:flex flex-1 items-center justify-center px-12 pb-8">
+            {desktopPanel}
+          </div>
+        )}
+
         {/* Phase info + controls — shrink-0 so they pin to the bottom */}
-        <div className="shrink-0 flex flex-col @[600px]:flex-1 @[600px]:justify-center">
+        <div className={`shrink-0 flex flex-col @[600px]:flex-1 @[600px]:justify-center${timer.isComplete ? '' : ' @[1024px]:hidden'}`}>
 
           {/* Info */}
           <div className="text-center @[600px]:text-left px-6 @[600px]:px-10 mb-8 @[600px]:mb-6">
@@ -313,36 +516,16 @@ export function TimerDisplay({ workout }: Props) {
               </>
             ) : (
               <>
+                {/* Exercise notes are spoken, not shown — they crowded the screen */}
                 {timer.phase === 'work' && hasGroups ? (
-                  <>
-                    <p className={`text-white font-semibold leading-snug ${nameClass(timer.exerciseName, 'lg')}`}>{timer.exerciseName}</p>
-                    {currentGroupExercises[timer.exerciseIndex]?.notes && (
-                      <p className="text-white/40 text-sm mt-1 italic leading-snug line-clamp-2">
-                        {notesWithSets(currentGroupExercises[timer.exerciseIndex].notes!, timer.totalRounds)}
-                      </p>
-                    )}
-                  </>
+                  <p className={`text-white font-semibold leading-snug ${nameClass(timer.exerciseName, 'lg')}`}>{timer.exerciseName}</p>
                 ) : timer.phase === 'work' ? (
                   <p className="text-white/40 text-base font-light">{showCounters ? `Round ${timer.currentRound} of ${timer.totalRounds}` : 'Interval'}</p>
                 ) : timer.phase === 'rest' && hasGroups && timer.segments[timer.segmentIndex + 1]?.phase === 'work' ? (
-                  <>
-                    {(() => {
-                      const ns = timer.segments[timer.segmentIndex + 1]
-                      const nextText = `Next: ${ns.label}`
-                      const ngroup = (workout.exerciseGroups ?? [])[ns.groupIndex]
-                      const nex = ngroup?.exercises?.[ns.exerciseIndex]
-                      return (
-                        <>
-                          <p className={`text-white font-semibold leading-snug ${nameClass(nextText, 'lg')}`}>{nextText}</p>
-                          {nex?.notes && (
-                            <p className="text-white/40 text-sm mt-1 italic leading-snug line-clamp-2">
-                              {notesWithSets(nex.notes, ngroup?.rounds ?? workout.rounds)}
-                            </p>
-                          )}
-                        </>
-                      )
-                    })()}
-                  </>
+                  (() => {
+                    const nextText = `Next: ${timer.segments[timer.segmentIndex + 1].label}`
+                    return <p className={`text-white font-semibold leading-snug ${nameClass(nextText, 'lg')}`}>{nextText}</p>
+                  })()
                 ) : timer.phase === 'rest' ? (
                   <p className="text-white/40 text-base font-light">{showCounters ? `Round ${timer.currentRound} of ${timer.totalRounds}` : 'Recover'}</p>
                 ) : timer.phase === 'break' && hasGroups ? (
@@ -360,10 +543,7 @@ export function TimerDisplay({ workout }: Props) {
                     {nextGroupExercises.map((ex) => (
                       <div key={ex.id} className="flex items-start gap-3 py-1 px-2 rounded-lg -mx-2">
                         <div className="w-2 h-2 rounded-full shrink-0 mt-3" style={{ backgroundColor: ex.pace ? PACE_COLOR[ex.pace] : 'rgba(255,255,255,0.5)' }} />
-                        <div>
-                          <p className={`font-semibold leading-snug ${nameClass(ex.name, 'md')}`} style={{ color: 'rgba(255,255,255,0.9)' }}>{ex.name}</p>
-                          {ex.notes && <p className="text-white/40 text-sm mt-0.5 italic leading-snug line-clamp-2">{notesWithSets(ex.notes, nextGroupRounds)}</p>}
-                        </div>
+                        <p className={`font-semibold leading-snug ${nameClass(ex.name, 'md')}`} style={{ color: 'rgba(255,255,255,0.9)' }}>{ex.name}</p>
                       </div>
                     ))}
                   </div>
@@ -407,7 +587,7 @@ export function TimerDisplay({ workout }: Props) {
                   className="flex-1 py-4 rounded-2xl text-white/55 font-medium text-sm border border-white/10 transition-colors hover:border-white/20">
                   Restart
                 </button>
-                <button onClick={() => router.push('/')}
+                <button onClick={() => goHome(router)}
                   className="flex-1 py-4 rounded-2xl font-semibold text-sm transition-colors"
                   style={{ backgroundColor: '#fbbf24', color: '#0a0a14', boxShadow: '0 6px 24px rgba(251,191,36,0.45)' }}>
                   Done

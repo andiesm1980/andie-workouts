@@ -10,6 +10,7 @@ import { computeTotalTime, formatDuration, generateId, accentText, usesGroups } 
 import { shareUrl } from '@/lib/shareWorkout'
 import { ReminderBanner } from '@/components/reminders/ReminderBanner'
 import { useActiveReminders } from '@/hooks/useActiveReminders'
+import { goHome, pushPage } from '@/lib/nav'
 
 type Tab = 'timer' | 'exercises'
 
@@ -39,7 +40,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
 
   const accent = workout.accentColor ?? '#f0407a'
 
-  const goBack = () => onClose ? onClose() : router.push('/')
+  const goBack = () => onClose ? onClose() : goHome(router)
 
   const handleBack = () => {
     if (isDirty) { setShowUnsaved(true) } else { goBack() }
@@ -87,7 +88,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
     addWorkout(copy)
     setShowMenu(false)
     if (onDuplicate) onDuplicate(copy.id)
-    else router.push(`/workout/${copy.id}`)
+    else pushPage(router, `/workout/${copy.id}`)
   }
 
   const handleShare = async () => {
@@ -305,7 +306,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
           style={{ background: `linear-gradient(to top, ${accent}18 0%, transparent 100%)` }}
         />
         <button
-          onClick={() => router.push(`/timer/${workout.id}`)}
+          onClick={() => pushPage(router, `/timer/${workout.id}`)}
           className="w-full py-4 rounded-2xl font-semibold text-base transition-all active:scale-98"
           style={{ backgroundColor: accent, color: accentText(accent), boxShadow: `0 6px 28px ${accent}55` }}
         >

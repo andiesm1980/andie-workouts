@@ -16,6 +16,7 @@ import { SettingsSheet } from '@/components/home/SettingsSheet'
 import { RemindersSheet } from '@/components/home/RemindersSheet'
 import { ReminderBanner } from '@/components/reminders/ReminderBanner'
 import { useActiveReminders } from '@/hooks/useActiveReminders'
+import { pushPage } from '@/lib/nav'
 
 const TYPE_COLOR: Record<string, string> = {
   hiit: '#f0407a',
@@ -236,7 +237,7 @@ export default function HomePage() {
 
   const handleSelect = (id: string) => {
     if (window.innerWidth >= 768) setSelectedId(id)
-    else router.push(`/workout/${id}`)
+    else pushPage(router, `/workout/${id}`)
   }
 
   const handleCreate = (type: WorkoutType) => {
@@ -244,7 +245,7 @@ export default function HomePage() {
     addWorkout(w)
     setShowPicker(false)
     if (window.innerWidth >= 768) setSelectedId(w.id)
-    else router.push(`/workout/${w.id}`)
+    else pushPage(router, `/workout/${w.id}`)
   }
 
   const sidebar = (
