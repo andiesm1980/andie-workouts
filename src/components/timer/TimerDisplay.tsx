@@ -90,7 +90,7 @@ export function TimerDisplay({ workout }: Props) {
     rest:     { color: '#00d9a0', label: 'Rest' },
     break:    { color: '#4e8fff', label: 'Break' },
     cooldown: { color: '#a87dff', label: 'Cool Down' },
-    complete: { color: '#fbbf24', label: 'Done' },
+    complete: { color: '#4ade80', label: 'Done' },
   }
 
   useEffect(() => { setSoundEnabled(soundEnabled) }, [soundEnabled])
@@ -198,7 +198,7 @@ export function TimerDisplay({ workout }: Props) {
       onClick={isSkippable ? handleSkipNext : undefined}
       style={{ cursor: isSkippable ? 'pointer' : 'default' }}
     >
-      <svg viewBox="0 0 200 200" className="w-[82vw] max-w-[340px] @[600px]:w-[min(52vh,360px)] @[600px]:max-w-none">
+      <svg viewBox="0 0 200 200" className="w-[82vw] max-w-[340px] @[600px]:w-[min(52vh,360px)] @[600px]:max-w-none @[1024px]:w-[min(70vh,40cqw)]">
         <circle cx="100" cy="100" r={OUTER_RADIUS} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="2.5" />
         <circle cx="100" cy="100" r={OUTER_RADIUS} fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="2.5"
           strokeLinecap="round" strokeDasharray={OUTER_CIRCUMFERENCE} strokeDashoffset={outerDashOffset}
@@ -209,15 +209,15 @@ export function TimerDisplay({ workout }: Props) {
           style={{ transition: 'stroke-dashoffset 0.9s linear, stroke 0.5s ease', filter: `drop-shadow(0 0 9px ${color}cc)` }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ gap: 5 }}>
-        <p key={timer.timeRemaining} className="text-white font-light tabular-nums"
+        <p key={timer.timeRemaining} className="text-white font-light tabular-nums @[1024px]:!text-[min(14vh,8cqw)]"
           style={{ fontSize: 'clamp(34px, 10.5vw, 52px)', fontVariantNumeric: 'tabular-nums', letterSpacing: '-1px', animation: 'timeStep 0.22s ease-out' }}>
           {formatTime(timer.timeRemaining)}
         </p>
         {!timer.isComplete && timer.phase !== 'idle' && (
-          <p className="text-xs font-semibold tracking-widest uppercase transition-colors duration-500" style={{ color }}>{label}</p>
+          <p className="text-xs @[1024px]:text-[min(2.6vh,1.5cqw)] font-semibold tracking-widest uppercase transition-colors duration-500" style={{ color }}>{label}</p>
         )}
         {!timer.isComplete && (
-          <p className="text-white/35 text-[11px] tabular-nums mt-0.5">{formatTime(workoutRemaining)} left</p>
+          <p className="text-white/35 text-[11px] @[1024px]:text-[min(2.2vh,1.25cqw)] tabular-nums mt-0.5">{formatTime(workoutRemaining)} left</p>
         )}
       </div>
     </div>
@@ -225,16 +225,16 @@ export function TimerDisplay({ workout }: Props) {
 
   const completeRing = (
     <div className="relative flex items-center justify-center">
-      <svg viewBox="0 0 200 200" className="w-[82vw] max-w-[340px] @[600px]:w-[min(52vh,360px)] @[600px]:max-w-none">
-        <circle cx="100" cy="100" r={OUTER_RADIUS} fill="none" stroke="rgba(251,191,36,0.08)" strokeWidth="2.5" />
-        <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="rgba(251,191,36,0.12)" strokeWidth="10" />
-        <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="#fbbf24" strokeWidth="10" strokeLinecap="round"
+      <svg viewBox="0 0 200 200" className="w-[82vw] max-w-[340px] @[600px]:w-[min(52vh,360px)] @[600px]:max-w-none @[1024px]:w-[min(70vh,40cqw)]">
+        <circle cx="100" cy="100" r={OUTER_RADIUS} fill="none" stroke="rgba(74,222,128,0.08)" strokeWidth="2.5" />
+        <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="rgba(74,222,128,0.12)" strokeWidth="10" />
+        <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="#4ade80" strokeWidth="10" strokeLinecap="round"
           strokeDasharray={CIRCUMFERENCE} strokeDashoffset={0} transform="rotate(-90 100 100)"
-          style={{ filter: 'drop-shadow(0 0 14px rgba(251,191,36,0.65))' }} />
+          style={{ filter: 'drop-shadow(0 0 14px rgba(74,222,128,0.65))' }} />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-          style={{ filter: 'drop-shadow(0 0 8px rgba(251,191,36,0.7))' }}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#4ade80" className="w-11 h-11 @[1024px]:w-[min(9vh,5cqw)] @[1024px]:h-[min(9vh,5cqw)]" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+          style={{ filter: 'drop-shadow(0 0 8px rgba(74,222,128,0.7))' }}>
           <polyline points="20 6 9 17 4 12" />
         </svg>
       </div>
@@ -404,7 +404,7 @@ export function TimerDisplay({ workout }: Props) {
         className="absolute inset-0 pointer-events-none"
         style={{
           background: timer.isComplete
-            ? 'radial-gradient(ellipse 100% 50% at 50% 0%, rgba(251,191,36,0.12) 0%, transparent 70%)'
+            ? 'radial-gradient(ellipse 100% 50% at 50% 0%, rgba(74,222,128,0.12) 0%, transparent 70%)'
             : `radial-gradient(ellipse 100% 50% at 50% 0%, ${color}18 0%, transparent 68%)`,
           transition: 'background 0.8s ease',
           zIndex: 0,
@@ -507,7 +507,7 @@ export function TimerDisplay({ workout }: Props) {
                     { label: completionStatLabel, value: String(completionExCount) },
                   ].map(({ label, value }) => (
                     <div key={label} className="flex flex-col items-center px-3 py-3 rounded-2xl"
-                      style={{ backgroundColor: 'rgba(251,191,36,0.07)', border: '1px solid rgba(251,191,36,0.13)' }}>
+                      style={{ backgroundColor: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.13)' }}>
                       <span className="text-white font-bold text-lg tabular-nums">{value}</span>
                       <span className="text-white/40 text-[11px] mt-0.5 uppercase tracking-wide">{label}</span>
                     </div>
@@ -589,7 +589,7 @@ export function TimerDisplay({ workout }: Props) {
                 </button>
                 <button onClick={() => goHome(router)}
                   className="flex-1 py-4 rounded-2xl font-semibold text-sm transition-colors"
-                  style={{ backgroundColor: '#fbbf24', color: '#0a0a14', boxShadow: '0 6px 24px rgba(251,191,36,0.45)' }}>
+                  style={{ backgroundColor: '#4ade80', color: '#0a0a14', boxShadow: '0 6px 24px rgba(74,222,128,0.45)' }}>
                   Done
                 </button>
               </div>
