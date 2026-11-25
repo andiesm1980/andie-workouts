@@ -156,7 +156,7 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
         )}
       </div>
 
-      {/* Add warm up and cool down */}
+      {/* Add cool down */}
       <button
         onClick={() => setWarmCoolOpen((o) => !o)}
         className="flex items-center gap-3 w-full transition-opacity hover:opacity-80"
@@ -171,7 +171,7 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
           </span>
         </div>
         <span className="text-base" style={{ color: 'rgba(255,255,255,0.45)' }}>
-          Add warm up and cool down
+          Add cool down
         </span>
       </button>
 

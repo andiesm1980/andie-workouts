@@ -8,9 +8,10 @@ interface Props {
   onDeduplicate: () => void
   onSettings: () => void
   onReminders: () => void
+  onWarmups: () => void
 }
 
-export function OverflowSheet({ isOpen, onClose, onExport, onImport, onDeduplicate, onSettings, onReminders }: Props) {
+export function OverflowSheet({ isOpen, onClose, onExport, onImport, onDeduplicate, onSettings, onReminders, onWarmups }: Props) {
   if (!isOpen) return null
   return (
     <div
@@ -36,6 +37,18 @@ export function OverflowSheet({ isOpen, onClose, onExport, onImport, onDeduplica
             </svg>
           </div>
           <span className="text-base" style={{ color: 'rgba(255,255,255,0.8)' }}>Reminders</span>
+        </button>
+
+        <button
+          onClick={onWarmups}
+          className="flex items-center gap-4 w-full px-2 py-3.5 rounded-2xl transition-colors active:bg-white/5"
+        >
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(255,255,255,0.07)' }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+            </svg>
+          </div>
+          <span className="text-base" style={{ color: 'rgba(255,255,255,0.8)' }}>Warm-up templates</span>
         </button>
 
         <button

@@ -2,7 +2,7 @@
 
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Workout, CompletedSession, Reminder } from '@/types/workout'
+import type { Workout, CompletedSession, Reminder, WarmupTemplate } from '@/types/workout'
 
 const DEFAULT_WORKOUTS: Workout[] = [
   {
@@ -92,6 +92,36 @@ function seedReminders(): Reminder[] {
   ]
 }
 
+// Durations are rough (1:00 per set) and meant to be tuned in the app
+function seedWarmupTemplates(): WarmupTemplate[] {
+  const now = Date.now()
+  return [
+    {
+      id: 'warmup-lower',
+      name: 'Lower Warm-up',
+      rounds: 2,
+      exercises: [
+        { id: 'wl-1', name: 'Banded abduction', reps: '15 per side', sets: 2, workTime: 60 },
+        { id: 'wl-2', name: 'Fire hydrants', reps: '12–15 per side', sets: 2, workTime: 60 },
+        { id: 'wl-3', name: 'Bodyweight squats', reps: '10', sets: 1, workTime: 60 },
+      ],
+      updatedAt: now,
+    },
+    {
+      id: 'warmup-upper',
+      name: 'Upper Warm-up',
+      rounds: 2,
+      exercises: [
+        { id: 'wu-1', name: 'Arm circles', reps: '10 each direction', sets: 1, workTime: 60 },
+        { id: 'wu-2', name: 'Band pull-aparts', reps: '15', sets: 2, workTime: 60 },
+        { id: 'wu-3', name: 'Banded external rotation', reps: '12–15 per side', sets: 2, workTime: 60 },
+        { id: 'wu-4', name: 'Scapular push-ups', reps: '10', sets: 1, workTime: 60 },
+      ],
+      updatedAt: now,
+    },
+  ]
+}
+
 interface WorkoutStore {
   workouts: Workout[]
   sessions: CompletedSession[]
@@ -103,6 +133,7 @@ interface WorkoutStore {
   reminderSnoozedAt: number   // ms timestamp of last dismiss (without export)
   schedule: Record<string, string> // day key → workout id or '__rest__'
   reminders: Reminder[]
+  warmupTemplates: WarmupTemplate[]
   addWorkout: (workout: Workout) => void
   updateWorkout: (id: string, updates: Partial<Workout>) => void
   deleteWorkout: (id: string) => void
@@ -122,6 +153,9 @@ interface WorkoutStore {
   updateReminder: (id: string, updates: Partial<Reminder>) => void
   deleteReminder: (id: string) => void
   setReminders: (reminders: Reminder[]) => void
+  saveWarmupTemplate: (template: WarmupTemplate) => void
+  deleteWarmupTemplate: (id: string) => void
+  setWarmupTemplates: (templates: WarmupTemplate[]) => void
 }
 
 export const useWorkoutStore = create<WorkoutStore>()(
@@ -137,6 +171,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
       reminderSnoozedAt: 0,
       schedule: {},
       reminders: seedReminders(),
+      warmupTemplates: seedWarmupTemplates(),
       addWorkout: (workout) =>
         set((state) => ({ workouts: [workout, ...state.workouts] })),
       updateWorkout: (id, updates) =>
@@ -195,12 +230,28 @@ export const useWorkoutStore = create<WorkoutStore>()(
       deleteReminder: (id) =>
         set((state) => ({ reminders: state.reminders.filter((r) => r.id !== id) })),
       setReminders: (reminders) => set({ reminders }),
+      // Adds a new template or replaces the one with the same id
+      saveWarmupTemplate: (template) =>
+        set((state) => ({
+          warmupTemplates: state.warmupTemplates.some((t) => t.id === template.id)
+            ? state.warmupTemplates.map((t) => (t.id === template.id ? template : t))
+            : [...state.warmupTemplates, template],
+        })),
+      // Workouts keep their warm-up, just no longer linked to the template
+      deleteWarmupTemplate: (id) =>
+        set((state) => ({
+          warmupTemplates: state.warmupTemplates.filter((t) => t.id !== id),
+          workouts: state.workouts.map((w) =>
+            w.warmupBlock?.templateId === id ? { ...w, warmupBlock: { ...w.warmupBlock, templateId: undefined } } : w
+          ),
+        })),
+      setWarmupTemplates: (warmupTemplates) => set({ warmupTemplates }),
     }),
     {
       name: 'my-workouts-store',
-      version: 9,
+      version: 10,
       migrate: (persisted: unknown, fromVersion: number) => {
-        const state = persisted as { workouts: any[]; sessions?: any[]; soundEnabled?: boolean; voiceEnabled?: boolean; reminderDays?: number; lastBackupAt?: number; reminderSnoozedAt?: number; schedule?: Record<string, string>; reminders?: Reminder[] }
+        const state = persisted as { workouts: any[]; sessions?: any[]; soundEnabled?: boolean; voiceEnabled?: boolean; reminderDays?: number; lastBackupAt?: number; reminderSnoozedAt?: number; schedule?: Record<string, string>; reminders?: Reminder[]; warmupTemplates?: WarmupTemplate[] }
 
         if (fromVersion < 2) {
           state.workouts = (state.workouts ?? []).map((w: any) => ({
@@ -251,6 +302,10 @@ export const useWorkoutStore = create<WorkoutStore>()(
 
         if (fromVersion < 9) {
           state.reminders = state.reminders ?? seedReminders()
+        }
+
+        if (fromVersion < 10) {
+          state.warmupTemplates = state.warmupTemplates ?? seedWarmupTemplates()
         }
 
         return state

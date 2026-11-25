@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import type { Workout, ExerciseGroup, Exercise, Pace } from '@/types/workout'
 import { generateId, PACES, PACE_COLOR, PACE_LABEL } from '@/lib/workoutUtils'
 import { useDrag } from '@/hooks/useDrag'
+import { WarmupBlockSection } from './WarmupBlockSection'
 
 interface Props {
   workout: Workout
@@ -224,6 +225,9 @@ export function ExercisesTab({ workout, onChange }: Props) {
 
   return (
     <div className="px-5 pb-8" style={{ userSelect: isDraggingAny ? 'none' : undefined }}>
+      {/* Warm-up sits above the supersets and isn't part of their drag order */}
+      {workout.type === 'circuit' && <WarmupBlockSection workout={workout} onChange={onChange} />}
+
       {groups.length === 0 && (
         <p className="text-white/25 text-sm py-8 text-center">No {isRun ? 'blocks' : 'supersets'} yet. Add one below.</p>
       )}

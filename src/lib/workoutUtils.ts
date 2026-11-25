@@ -1,4 +1,4 @@
-import type { Workout, Pace } from '@/types/workout'
+import type { Workout, Pace, Exercise, WarmupBlock, WarmupTemplate } from '@/types/workout'
 
 export const PACES: Pace[] = ['walk', 'jog', 'run']
 export const PACE_LABEL: Record<Pace, string> = { walk: 'Walk', jog: 'Jog', run: 'Run' }
@@ -13,6 +13,54 @@ export function usesGroups(workout: Pick<Workout, 'type'>): boolean {
 // rounds actually configured for the group instead, so edits stay in sync
 export function notesWithSets(notes: string, rounds: number): string {
   return notes.replace(/\b\d+\s+sets?\b/i, `${rounds} ${rounds === 1 ? 'set' : 'sets'}`)
+}
+
+// Warm-up block: orange so it reads apart from supersets (blue), work (accent) and rest (mint)
+export const WARMUP_COLOR = '#fb923c'
+export const WARMUP_DEFAULT_TIME = 60 // seconds per set when an exercise has no duration
+export const WARMUP_DEFAULT_REST = 0
+
+export function activeWarmup(workout: Workout): WarmupBlock | undefined {
+  const block = workout.warmupBlock
+  return workout.type === 'circuit' && block && block.exercises.length > 0 ? block : undefined
+}
+
+// Play order of the warm-up: an exercise with fewer sets than the block's rounds
+// drops out of the later rounds. Rest follows every step except the very last.
+export function warmupSteps(block: WarmupBlock) {
+  const rounds = Math.max(1, block.rounds || 1)
+  const steps: { ex: Exercise; exIdx: number; round: number; work: number; rest: number }[] = []
+  for (let round = 1; round <= rounds; round++) {
+    block.exercises.forEach((ex, exIdx) => {
+      if (round > (ex.sets ?? rounds)) return
+      steps.push({ ex, exIdx, round, work: ex.workTime ?? WARMUP_DEFAULT_TIME, rest: ex.restTime ?? WARMUP_DEFAULT_REST })
+    })
+  }
+  if (steps.length) steps[steps.length - 1].rest = 0
+  return steps
+}
+
+export function computeWarmupTime(workout: Workout): number {
+  const block = activeWarmup(workout)
+  return block ? warmupSteps(block).reduce((sum, s) => sum + s.work + s.rest, 0) : 0
+}
+
+export function warmupFromTemplate(t: WarmupTemplate): WarmupBlock {
+  return { rounds: t.rounds, exercises: t.exercises.map((e) => ({ ...e })), templateId: t.id }
+}
+
+// "44:50 + 5:00 warm-up": the workout time stays first, the warm-up is added on
+// m:ss without a leading zero, for minute-ish warm-up times
+export function formatClock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, '0')}`
+}
+
+export function formatWarmup(warmup: number): string {
+  return `${formatClock(warmup)} warm-up`
+}
+
+export function formatWithWarmup(main: number, warmup: number): string {
+  return warmup > 0 ? `${formatDuration(main)} + ${formatWarmup(warmup)}` : formatDuration(main)
 }
 
 export function computeTotalTime(workout: Workout): number {

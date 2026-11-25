@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import type { Workout, Phase } from '@/types/workout'
+import type { Workout, Phase, Exercise } from '@/types/workout'
 import { scheduleCountdown, playPhaseStart, playComplete, speakText, stopSpeech, initAudio, logTiming } from '@/lib/audio'
 import { haptic } from '@/lib/haptics'
-import { usesGroups, notesWithSets } from '@/lib/workoutUtils'
+import { usesGroups, notesWithSets, activeWarmup, warmupSteps } from '@/lib/workoutUtils'
 
 interface Segment {
   phase: Exclude<Phase, 'idle' | 'complete'>
@@ -13,6 +13,14 @@ interface Segment {
   round: number
   exerciseIndex: number
   groupIndex: number
+  warmup?: boolean // part of the warm-up block (groupIndex is -1)
+}
+
+// The exercise a segment plays, from the warm-up block or its superset
+export function segmentExercise(workout: Workout, seg: Pick<Segment, 'warmup' | 'groupIndex' | 'exerciseIndex'> | undefined): Exercise | undefined {
+  if (!seg) return undefined
+  if (seg.warmup) return workout.warmupBlock?.exercises[seg.exerciseIndex]
+  return workout.exerciseGroups?.[seg.groupIndex]?.exercises?.[seg.exerciseIndex]
 }
 
 export function buildSegments(workout: Workout): Segment[] {
@@ -20,6 +28,16 @@ export function buildSegments(workout: Workout): Segment[] {
   const intervals = Math.max(1, workout.intervals || 1)
   const rounds = Math.max(1, workout.rounds || 1)
   const cycleBreak = workout.cycleBreak || 0
+
+  // Warm-up block plays before Get ready
+  const warmupBlock = activeWarmup(workout)
+  if (warmupBlock) {
+    for (const step of warmupSteps(warmupBlock)) {
+      const base = { round: step.round, exerciseIndex: step.exIdx, groupIndex: -1, warmup: true }
+      segments.push({ phase: 'work', duration: step.work, label: step.ex.name, ...base })
+      if (step.rest > 0) segments.push({ phase: 'rest', duration: step.rest, label: 'Rest', ...base })
+    }
+  }
 
   if (workout.warmup > 0) {
     segments.push({ phase: 'warmup', duration: workout.warmup, label: 'Get Ready', round: 0, exerciseIndex: 0, groupIndex: -1 })
@@ -154,12 +172,15 @@ export function useTimer(workout: Workout) {
       haptic(nextPhase === 'work' ? 'work' : nextPhase === 'rest' ? 'rest' : nextPhase === 'break' ? 'break' : 'phase')
       if (nextPhase === 'work' && nextLabel !== 'Work') {
         const nextSeg = segs[nextIndex]
-        const key = `${nextSeg.groupIndex}-${nextSeg.exerciseIndex}`
-        const group = workoutRef.current.exerciseGroups?.[nextSeg.groupIndex]
-        const ex = group?.exercises?.[nextSeg.exerciseIndex]
+        const w = workoutRef.current
+        const key = nextSeg.warmup ? `w-${nextSeg.exerciseIndex}` : `${nextSeg.groupIndex}-${nextSeg.exerciseIndex}`
+        const ex = segmentExercise(w, nextSeg)
+        const sets = nextSeg.warmup
+          ? ex?.sets ?? w.warmupBlock?.rounds ?? 1
+          : w.exerciseGroups?.[nextSeg.groupIndex]?.rounds ?? w.rounds
         if (ex?.notes && !spokenNotesRef.current.has(key)) {
           spokenNotesRef.current.add(key)
-          speakText(`${nextLabel}. ${notesWithSets(ex.notes, group?.rounds ?? workoutRef.current.rounds)}`)
+          speakText(`${nextLabel}. ${notesWithSets(ex.notes, sets)}`)
         } else {
           speakText(nextLabel)
         }
@@ -299,6 +320,26 @@ export function useTimer(workout: Workout) {
     setState((s) => ({ ...s, segmentIndex: targetIdx, timeRemaining: dur }))
   }, [clearBeeps, scheduleBeeps])
 
+  // Jump past the whole warm-up block to Get ready (or the first superset)
+  const skipWarmup = useCallback(() => {
+    const segs = segmentsRef.current
+    const targetIdx = segs.findIndex((seg) => !seg.warmup)
+    clearBeeps()
+    if (targetIdx === -1) {
+      setState((s) => ({ ...s, segmentIndex: segs.length - 1, isRunning: false, isComplete: true, timeRemaining: 0 }))
+      playComplete(); haptic('complete')
+      return
+    }
+    const dur = segs[targetIdx].duration
+    if (stateRef.current.isRunning) {
+      endAtRef.current = Date.now() + dur * 1000
+      scheduleBeeps(endAtRef.current)
+      playPhaseStart()
+      haptic('phase')
+    }
+    setState((s) => ({ ...s, segmentIndex: targetIdx, timeRemaining: dur }))
+  }, [clearBeeps, scheduleBeeps])
+
   const skipToPrev = useCallback(() => {
     clearBeeps()
     const { segmentIndex, timeRemaining } = stateRef.current
@@ -326,7 +367,8 @@ export function useTimer(workout: Workout) {
   const progress = 1 - state.timeRemaining / totalDuration
 
   const effectiveGroupRounds =
-    usesGroups(workout) && (currentSegment?.groupIndex ?? -1) >= 0
+    currentSegment?.warmup ? (workout.warmupBlock?.rounds ?? 1)
+    : usesGroups(workout) && (currentSegment?.groupIndex ?? -1) >= 0
       ? ((workout.exerciseGroups ?? [])[currentSegment?.groupIndex ?? 0]?.rounds ?? workout.rounds)
       : workout.rounds
 
@@ -340,6 +382,8 @@ export function useTimer(workout: Workout) {
     totalGroups: (workout.exerciseGroups ?? []).length,
     exerciseName: currentSegment?.label ?? '',
     exerciseIndex: currentSegment?.exerciseIndex ?? 0,
+    isWarmup: !!currentSegment?.warmup,
+    hasWarmup: segments.some((seg) => seg.warmup),
     isRunning: state.isRunning,
     isComplete: state.isComplete,
     progress,
@@ -352,5 +396,6 @@ export function useTimer(workout: Workout) {
     skipToPrev,
     skipToNext,
     skipToNextBreak,
+    skipWarmup,
   }
 }

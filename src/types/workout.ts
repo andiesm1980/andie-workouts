@@ -9,6 +9,8 @@ export interface Exercise {
   restTime?: number // overrides workout.restTime when set
   notes?: string
   pace?: Pace // run workouts only
+  reps?: string // warm-up only: shown big while the timer runs, e.g. "15 per side"
+  sets?: number // warm-up only: rounds this exercise takes part in (default: all)
 }
 
 export interface CompletedSession {
@@ -26,6 +28,22 @@ export interface ExerciseGroup {
   rounds?: number  // overrides workout.rounds for this superset when set
 }
 
+// Always played first, before Get ready; kept apart from exerciseGroups so it can't
+// be reordered and supersets keep their numbering
+export interface WarmupBlock {
+  rounds: number
+  exercises: Exercise[]
+  templateId?: string // still identical to this template; cleared on any edit
+}
+
+export interface WarmupTemplate {
+  id: string
+  name: string
+  rounds: number
+  exercises: Exercise[]
+  updatedAt: number
+}
+
 export interface Workout {
   id: string
   name: string
@@ -38,6 +56,7 @@ export interface Workout {
   warmup: number      // get ready countdown (seconds)
   cooldown: number    // cool down (seconds)
   exerciseGroups: ExerciseGroup[]
+  warmupBlock?: WarmupBlock // circuit workouts only
   autoStart?: boolean
   pinned?: boolean
   accentColor?: string

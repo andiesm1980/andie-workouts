@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react'
-import type { Workout, CompletedSession, Reminder } from '@/types/workout'
+import type { Workout, CompletedSession, Reminder, WarmupTemplate } from '@/types/workout'
 
 const CONNECTED_KEY = 'wk_gh_connected'
 const REPO_KEY      = 'wk_gh_repo'
@@ -70,6 +70,7 @@ export interface WorkoutsPayload {
   workouts: Workout[]
   sessions: CompletedSession[]
   reminders?: Reminder[] // absent in files saved before reminders existed
+  warmupTemplates?: WarmupTemplate[] // absent in files saved before warm-up templates existed
 }
 
 interface DriveCtx {
@@ -172,8 +173,8 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
       setStatus('idle')
       if (!result) return null
       localStorage.setItem(SHA_KEY, result.sha)
-      const d = result.data as { workouts?: Workout[]; sessions?: CompletedSession[]; reminders?: Reminder[] }
-      return { workouts: d.workouts ?? [], sessions: d.sessions ?? [], reminders: d.reminders }
+      const d = result.data as { workouts?: Workout[]; sessions?: CompletedSession[]; reminders?: Reminder[]; warmupTemplates?: WarmupTemplate[] }
+      return { workouts: d.workouts ?? [], sessions: d.sessions ?? [], reminders: d.reminders, warmupTemplates: d.warmupTemplates }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Load failed')
       setStatus('error')

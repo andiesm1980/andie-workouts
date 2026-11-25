@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react'
 import type { Workout } from '@/types/workout'
-import { computeTotalTime, formatDuration } from '@/lib/workoutUtils'
+import { computeTotalTime, computeWarmupTime, formatDuration, formatWithWarmup, formatWarmup, WARMUP_COLOR } from '@/lib/workoutUtils'
 
 const TYPE_COLOR: Record<string, string> = {
   hiit: '#f0407a',
@@ -23,6 +23,7 @@ interface Props {
 export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandlePointerDown }: Props) {
   const accent = workout.accentColor ?? TYPE_COLOR[workout.type]
   const total = computeTotalTime(workout)
+  const warmupTime = computeWarmupTime(workout)
   const exCount = workout.type === 'circuit'
     ? (workout.exerciseGroups ?? []).flatMap((g) => g.exercises ?? []).length
     : workout.type === 'run'
@@ -189,8 +190,8 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
                 {workout.type === 'hiit'
                   ? `${workout.rounds} rounds · ${workout.workTime}s / ${workout.restTime}s · ${formatDuration(total)}`
                   : exCount !== null && exCount > 0
-                    ? `${exCount} ${countWord}${exCount !== 1 ? 's' : ''} · ${formatDuration(total)}`
-                    : formatDuration(total)}
+                    ? `${exCount} ${countWord}${exCount !== 1 ? 's' : ''} · ${formatWithWarmup(total, warmupTime)}`
+                    : formatWithWarmup(total, warmupTime)}
               </span>
             </div>
           </div>
@@ -206,6 +207,11 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
           {/* Duration: desktop only */}
           <span className="hidden sm:inline text-white/30 text-sm tabular-nums shrink-0 min-w-[44px] text-right">
             {formatDuration(total)}
+            {warmupTime > 0 && (
+              <span className="block text-[11px] leading-tight whitespace-nowrap" style={{ color: WARMUP_COLOR + 'b0' }}>
+                + {formatWarmup(warmupTime)}
+              </span>
+            )}
           </span>
 
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">

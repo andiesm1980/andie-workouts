@@ -14,6 +14,7 @@ import { OverflowSheet } from '@/components/home/OverflowSheet'
 import { SchedulingSheet, DAYS } from '@/components/home/SchedulingSheet'
 import { SettingsSheet } from '@/components/home/SettingsSheet'
 import { RemindersSheet } from '@/components/home/RemindersSheet'
+import { WarmupTemplatesSheet } from '@/components/home/WarmupTemplatesSheet'
 import { ReminderBanner } from '@/components/reminders/ReminderBanner'
 import { useActiveReminders } from '@/hooks/useActiveReminders'
 import { pushPage } from '@/lib/nav'
@@ -138,6 +139,7 @@ export default function HomePage() {
   const [showSettings, setShowSettings] = useState(false)
   const [showOverflow, setShowOverflow] = useState(false)
   const [showReminders, setShowReminders] = useState(false)
+  const [showWarmups, setShowWarmups] = useState(false)
   const activeReminders = useActiveReminders()
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -708,9 +710,11 @@ export default function HomePage() {
         onDeduplicate={handleDeduplicate}
         onSettings={() => { setShowOverflow(false); setShowSettings(true) }}
         onReminders={() => { setShowOverflow(false); setShowReminders(true) }}
+        onWarmups={() => { setShowOverflow(false); setShowWarmups(true) }}
       />
 
       <RemindersSheet isOpen={showReminders} onClose={() => setShowReminders(false)} />
+      <WarmupTemplatesSheet isOpen={showWarmups} onClose={() => setShowWarmups(false)} />
 
       <SettingsSheet isOpen={showSettings} onClose={() => setShowSettings(false)} />
 

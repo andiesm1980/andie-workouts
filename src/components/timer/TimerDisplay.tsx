@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
-import { useTimer } from '@/hooks/useTimer'
+import { useTimer, segmentExercise } from '@/hooks/useTimer'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { initAudio, setSoundEnabled, setVoiceEnabled as setAudioVoiceEnabled, setTimingDebug, subscribeTimingLog, getTimingLog } from '@/lib/audio'
-import { formatDuration, usesGroups, PACE_COLOR, PACE_LABEL } from '@/lib/workoutUtils'
+import { formatDuration, formatWarmup, usesGroups, PACE_COLOR, PACE_LABEL, WARMUP_COLOR } from '@/lib/workoutUtils'
 import { haptic } from '@/lib/haptics'
 import { useWorkoutStore } from '@/store/workoutStore'
 import type { Workout, Phase } from '@/types/workout'
@@ -79,14 +79,16 @@ export function TimerDisplay({ workout }: Props) {
 
   // Run workouts colour and label each work step by its pace
   const currentSeg = timer.segments[timer.segmentIndex]
-  const currentPace = isRun && currentSeg?.phase === 'work'
-    ? (workout.exerciseGroups ?? [])[currentSeg.groupIndex]?.exercises?.[currentSeg.exerciseIndex]?.pace
-    : undefined
+  const currentEx = segmentExercise(workout, currentSeg)
+  const currentPace = isRun && currentSeg?.phase === 'work' ? currentEx?.pace : undefined
+  const [warmupSkipped, setWarmupSkipped] = useState(false)
 
   const PHASE_CONFIG: Record<Phase, { color: string; label: string }> = {
     idle:     { color: '#4b5a70', label: 'Ready' },
     warmup:   { color: '#4e8fff', label: 'Get Ready' },
-    work:     currentPace ? { color: PACE_COLOR[currentPace], label: PACE_LABEL[currentPace] } : { color: accentColor, label: 'Work' },
+    work:     timer.isWarmup ? { color: WARMUP_COLOR, label: 'Warm-up' }
+      : currentPace ? { color: PACE_COLOR[currentPace], label: PACE_LABEL[currentPace] }
+      : { color: accentColor, label: 'Work' },
     rest:     { color: '#00d9a0', label: 'Rest' },
     break:    { color: '#4e8fff', label: 'Break' },
     cooldown: { color: '#a87dff', label: 'Cool Down' },
@@ -109,7 +111,7 @@ export function TimerDisplay({ workout }: Props) {
   useEffect(() => {
     if (timer.isComplete && !sessionRecorded.current) {
       sessionRecorded.current = true
-      const total = timer.segments.reduce((s, seg) => s + seg.duration, 0)
+      const total = timer.segments.reduce((s, seg) => s + (seg.warmup && warmupSkipped ? 0 : seg.duration), 0)
       recordSession({ workoutId: workout.id, workoutName: workout.name, date: Date.now(), durationSeconds: total, rounds: workout.rounds })
     }
   }, [timer.isComplete]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -121,6 +123,8 @@ export function TimerDisplay({ workout }: Props) {
   const handleSkipNext = () => { haptic('tap'); timer.skipToNext() }
   const handleSkipPrev = () => { haptic('tap'); timer.skipToPrev() }
   const handleSkipSuperset = () => { haptic('tap'); timer.skipToNextBreak() }
+  const handleSkipWarmup = () => { haptic('tap'); setWarmupSkipped(true); timer.skipWarmup() }
+  const handleRestart = () => { setWarmupSkipped(false); timer.reset() }
   const handleQuit = () => { timer.reset(); goHome(router) }
 
   const isSkippable = timer.phase === 'rest' || timer.phase === 'break'
@@ -157,16 +161,17 @@ export function TimerDisplay({ workout }: Props) {
   const totalWorkoutDuration = timer.segments.reduce((s, seg) => s + seg.duration, 0)
   const overallProgress = timer.isComplete ? 1 : totalWorkoutDuration > 0 ? elapsed / totalWorkoutDuration : 0
   const outerDashOffset = OUTER_CIRCUMFERENCE * (1 - overallProgress)
-  const showCounters = timer.currentRound > 0 && !timer.isComplete && timer.phase !== 'warmup' && timer.phase !== 'cooldown'
+  const showCounters = timer.currentRound > 0 && !timer.isComplete && !timer.isWarmup && timer.phase !== 'warmup' && timer.phase !== 'cooldown'
 
   // Completion stats
-  const allSegsDur = timer.segments.reduce((s, seg) => s + seg.duration, 0)
-  const workSegs = timer.segments.filter((s) => s.phase === 'work')
+  const warmupDur = warmupSkipped ? 0 : timer.segments.reduce((s, seg) => s + (seg.warmup ? seg.duration : 0), 0)
+  const allSegsDur = timer.segments.reduce((s, seg) => s + (seg.warmup ? 0 : seg.duration), 0)
+  const workSegs = timer.segments.filter((s) => s.phase === 'work' && !s.warmup)
   const totalWorkDur = workSegs.reduce((s, seg) => s + seg.duration, 0)
   // Run workouts report time spent jogging or running instead of all work
   const runningDur = workSegs
     .filter((seg) => {
-      const pace = (workout.exerciseGroups ?? [])[seg.groupIndex]?.exercises?.[seg.exerciseIndex]?.pace
+      const pace = segmentExercise(workout, seg)?.pace
       return pace === 'run' || pace === 'jog'
     })
     .reduce((s, seg) => s + seg.duration, 0)
@@ -254,11 +259,12 @@ export function TimerDisplay({ workout }: Props) {
     : timer.phase === 'cooldown' ? -1
     : findWork(timer.segmentIndex)
   const focusSeg = focusIdx >= 0 ? segs[focusIdx] : undefined
-  const focusEx = focusSeg && hasGroups ? groups[focusSeg.groupIndex]?.exercises?.[focusSeg.exerciseIndex] : undefined
-  const focus = focusSeg
-    ? splitReps(hasGroups ? focusSeg.label : 'Work', focusEx?.notes)
-    : { title: PHASE_CONFIG[timer.phase].label, reps: undefined }
-  const focusColor = focusEx?.pace ? PACE_COLOR[focusEx.pace] : accentColor
+  const focusEx = focusSeg && hasGroups ? segmentExercise(workout, focusSeg) : undefined
+  const focus = !focusSeg
+    ? { title: PHASE_CONFIG[timer.phase].label, reps: undefined }
+    : focusEx?.reps ? { title: focusSeg.label, reps: focusEx.reps }
+    : splitReps(hasGroups ? focusSeg.label : 'Work', focusEx?.notes)
+  const focusColor = focusSeg?.warmup ? WARMUP_COLOR : focusEx?.pace ? PACE_COLOR[focusEx.pace] : accentColor
   const focusTag = timer.phase === 'work' ? null
     : timer.phase === 'idle' ? 'Up first'
     : timer.phase === 'warmup' ? 'Get ready'
@@ -266,7 +272,11 @@ export function TimerDisplay({ workout }: Props) {
     : timer.phase === 'break' ? 'Break'
     : null
   const focusChips: string[] = []
-  if (focusSeg && hasGroups) {
+  if (focusSeg?.warmup) {
+    const rounds = workout.warmupBlock?.rounds ?? 1
+    focusChips.push('Warm-up')
+    if (rounds > 1) focusChips.push(`Round ${focusSeg.round}/${rounds}`)
+  } else if (focusSeg && hasGroups) {
     const groupRounds = groups[focusSeg.groupIndex]?.rounds ?? workout.rounds
     if (timer.totalGroups > 1) focusChips.push(`${isRun ? 'Block' : 'Superset'} ${focusSeg.groupIndex + 1}/${timer.totalGroups}`)
     if (groupRounds > 1) focusChips.push(`Round ${focusSeg.round}/${groupRounds}`)
@@ -282,7 +292,7 @@ export function TimerDisplay({ workout }: Props) {
   {
     let t = 0, lastKey = ''
     for (const s of segs) {
-      const key = s.phase === 'warmup' || s.phase === 'cooldown' ? s.phase : String(hasGroups ? s.groupIndex : s.round)
+      const key = s.warmup ? 'warmup-block' : s.phase === 'warmup' || s.phase === 'cooldown' ? s.phase : String(hasGroups ? s.groupIndex : s.round)
       if (key !== lastKey) { slices.push({ start: t, dur: 0 }); lastKey = key }
       slices[slices.length - 1].dur += s.duration
       t += s.duration
@@ -296,7 +306,7 @@ export function TimerDisplay({ workout }: Props) {
         <div className="flex flex-wrap gap-2">
           {focusChips.map((c) => (
             <span key={c} className="font-semibold tabular-nums rounded-full"
-              style={{ fontSize: 'clamp(16px, 1.4vw, 24px)', padding: '0.3em 0.8em', backgroundColor: `${accentColor}24`, color: accentColor }}>
+              style={{ fontSize: 'clamp(16px, 1.4vw, 24px)', padding: '0.3em 0.8em', backgroundColor: `${focusSeg?.warmup ? WARMUP_COLOR : accentColor}24`, color: focusSeg?.warmup ? WARMUP_COLOR : accentColor }}>
               {c}
             </span>
           ))}
@@ -366,7 +376,12 @@ export function TimerDisplay({ workout }: Props) {
           <svg width="42%" height="42%" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6h2v12h-2z" /></svg>
         </button>
       </div>
-      {hasGroups && (timer.phase === 'break' || timer.phase === 'work' || timer.phase === 'rest') && (
+      {timer.isWarmup ? (
+        <button onClick={handleSkipWarmup} className="self-center -mt-2 rounded-full font-semibold tracking-wide transition-all active:scale-95 hover:brightness-125"
+          style={{ fontSize: 'clamp(14px, 1.1vw, 18px)', padding: '0.4em 1.1em', backgroundColor: WARMUP_COLOR + '1f', color: WARMUP_COLOR }}>
+          Skip warm-up →
+        </button>
+      ) : hasGroups && (timer.phase === 'break' || timer.phase === 'work' || timer.phase === 'rest') && (
         <button onClick={handleSkipSuperset} className="self-center -mt-2 text-white/25 hover:text-white/50 tracking-wide transition-colors"
           style={{ fontSize: 'clamp(13px, 1vw, 16px)' }}>
           Skip {blockWord} →
@@ -499,16 +514,17 @@ export function TimerDisplay({ workout }: Props) {
                 <p className="text-white/35 text-sm mb-5 truncate">{workout.name}</p>
                 <div className="grid grid-cols-2 gap-2.5 @[600px]:justify-start">
                   {[
-                    { label: 'Duration', value: formatDuration(allSegsDur) },
+                    { label: 'Duration', value: formatDuration(allSegsDur), extra: warmupDur > 0 ? `+ ${formatWarmup(warmupDur)}` : undefined },
                     isRun
                       ? { label: 'Jog + run', value: formatDuration(runningDur) }
                       : { label: 'Active work', value: formatDuration(totalWorkDur) },
                     { label: 'Rounds', value: String(timer.totalRounds) },
                     { label: completionStatLabel, value: String(completionExCount) },
-                  ].map(({ label, value }) => (
+                  ].map(({ label, value, extra }: { label: string; value: string; extra?: string }) => (
                     <div key={label} className="flex flex-col items-center px-3 py-3 rounded-2xl"
                       style={{ backgroundColor: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.13)' }}>
                       <span className="text-white font-bold text-lg tabular-nums">{value}</span>
+                      {extra && <span className="text-xs font-semibold tabular-nums" style={{ color: WARMUP_COLOR }}>{extra}</span>}
                       <span className="text-white/40 text-[11px] mt-0.5 uppercase tracking-wide">{label}</span>
                     </div>
                   ))}
@@ -516,9 +532,19 @@ export function TimerDisplay({ workout }: Props) {
               </>
             ) : (
               <>
+                {timer.isWarmup && (
+                  <p className="text-xs font-semibold tracking-widest uppercase mb-1.5" style={{ color: WARMUP_COLOR }}>
+                    Warm-up · Round {timer.currentRound}/{timer.totalRounds}
+                  </p>
+                )}
                 {/* Exercise notes are spoken, not shown — they crowded the screen */}
                 {timer.phase === 'work' && hasGroups ? (
-                  <p className={`text-white font-semibold leading-snug ${nameClass(timer.exerciseName, 'lg')}`}>{timer.exerciseName}</p>
+                  <>
+                    <p className={`text-white font-semibold leading-snug ${nameClass(timer.exerciseName, 'lg')}`}>{timer.exerciseName}</p>
+                    {currentEx?.reps && (
+                      <p className="text-base font-semibold mt-1 tabular-nums" style={{ color }}>{currentEx.reps}</p>
+                    )}
+                  </>
                 ) : timer.phase === 'work' ? (
                   <p className="text-white/40 text-base font-light">{showCounters ? `Round ${timer.currentRound} of ${timer.totalRounds}` : 'Interval'}</p>
                 ) : timer.phase === 'rest' && hasGroups && timer.segments[timer.segmentIndex + 1]?.phase === 'work' ? (
@@ -583,7 +609,7 @@ export function TimerDisplay({ workout }: Props) {
             style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 28px)' }}>
             {timer.isComplete ? (
               <div className="flex gap-3">
-                <button onClick={timer.reset}
+                <button onClick={handleRestart}
                   className="flex-1 py-4 rounded-2xl text-white/55 font-medium text-sm border border-white/10 transition-colors hover:border-white/20">
                   Restart
                 </button>
@@ -619,8 +645,16 @@ export function TimerDisplay({ workout }: Props) {
                   </button>
                 </div>
 
-                {/* Skip superset/block — grouped workouts only, during break/work/rest */}
-                {hasGroups && (timer.phase === 'break' || timer.phase === 'work' || timer.phase === 'rest') && (
+                {/* Skip the whole warm-up, or the current superset/block */}
+                {timer.isWarmup ? (
+                  <button
+                    onClick={handleSkipWarmup}
+                    className="block mx-auto px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide transition-all active:scale-95 mb-4"
+                    style={{ backgroundColor: WARMUP_COLOR + '1f', color: WARMUP_COLOR }}
+                  >
+                    Skip warm-up →
+                  </button>
+                ) : hasGroups && (timer.phase === 'break' || timer.phase === 'work' || timer.phase === 'rest') && (
                   <button
                     onClick={handleSkipSuperset}
                     className="w-full text-center text-white/20 text-xs tracking-wide transition-colors active:text-white/50 mb-4"
