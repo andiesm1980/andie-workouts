@@ -331,6 +331,9 @@ export function ExercisesTab({ workout, onChange }: Props) {
               const hasCustomWork = ex.workTime !== undefined
               const hasCustomRest = ex.restTime !== undefined
               const isLastEx = exIdx === group.exercises.length - 1
+              // The last exercise's rest plays between rounds, so it needs to be visible too
+              const showRest = !isLastEx || (group.rounds ?? workout.rounds) > 1
+              const restWord = isLastEx ? 'between rounds' : ''
               const isEditingWork = editingExtra?.id === ex.id && editingExtra.field === 'work'
               const isEditingRest = editingExtra?.id === ex.id && editingExtra.field === 'rest'
 
@@ -490,11 +493,11 @@ export function ExercisesTab({ workout, onChange }: Props) {
                     </div>
                   )}
 
-                  {/* Rest separator between this exercise and the next */}
-                  {!isLastEx && (
+                  {/* Rest separator: before the next exercise, or before the next round */}
+                  {showRest && (
                     isEditingRest ? (
                       <div className="flex items-center gap-3 py-2 pl-10">
-                        <span className="text-white/30 text-xs">Rest:</span>
+                        <span className="text-white/30 text-xs">{isLastEx ? 'Rest between rounds:' : 'Rest:'}</span>
                         <input
                           ref={extraInputRef}
                           type="number"
@@ -527,7 +530,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
                         <div className="h-px flex-1 ml-9 transition-colors" style={{ backgroundColor: hasCustomRest ? 'rgba(0,217,160,0.25)' : 'rgba(255,255,255,0.06)' }} />
                         <span className="text-xs tabular-nums transition-colors shrink-0"
                           style={{ color: hasCustomRest ? (ex.restTime === 0 ? 'rgba(255,255,255,0.2)' : '#00d9a0') : 'rgba(255,255,255,0.2)' }}>
-                          {ex.restTime === 0 ? 'no rest' : `rest ${ex.restTime ?? workout.restTime}s`}
+                          {ex.restTime === 0 ? `no rest ${restWord}`.trim() : `rest ${ex.restTime ?? workout.restTime}s ${restWord}`.trim()}
                         </span>
                         <div className="h-px flex-1 mr-1 transition-colors" style={{ backgroundColor: hasCustomRest ? 'rgba(0,217,160,0.25)' : 'rgba(255,255,255,0.06)' }} />
                       </button>
