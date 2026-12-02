@@ -10,9 +10,9 @@ import { haptic } from '@/lib/haptics'
 import { useWorkoutStore } from '@/store/workoutStore'
 import type { Workout } from '@/types/workout'
 import { goHome } from '@/lib/nav'
-import { buildPlayerModel, describeExercise, fmtClock, phaseColor, phaseLabel, segExercise, workColor, type PlayerSegment } from '@/lib/playerModel'
+import { buildPlayerModel, describeExercise, fmtClock, phaseColor, phaseLabel, segExercise, workColor, PHASE_COLOR, type PlayerSegment } from '@/lib/playerModel'
 import { CompletionScreen } from './CompletionScreen'
-import { CloseIcon, SoundIcon, PrevIcon, NextIcon, PlayIcon, PauseIcon, CheckIcon, StopwatchIcon } from './icons'
+import { CloseIcon, SoundIcon, PrevIcon, NextIcon, PlayIcon, PauseIcon, CheckIcon, StopwatchIcon, FullscreenIcon } from './icons'
 
 function TimingDebugPanel() {
   const lines = useSyncExternalStore(subscribeTimingLog, getTimingLog, getTimingLog)
@@ -55,6 +55,17 @@ export function TimerDisplay({ workout }: Props) {
   const sessionIdRef = useRef<string | null>(null)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const autoStartFired = useRef(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    else document.documentElement.requestFullscreen?.().catch(() => {})
+  }
 
   const isRun = workout.type === 'run'
   const hasGroups = usesGroups(workout)
@@ -97,7 +108,7 @@ export function TimerDisplay({ workout }: Props) {
   const handleRestart = () => { setWarmupSkipped(false); sessionIdRef.current = null; setSessionId(null); timer.reset() }
   const handleQuit = () => { timer.reset(); goHome(router) }
 
-  // Space / arrows on a keyboard (tablets and desktops)
+  // Keyboard (tablets and desktops): Space play/pause, arrows prev/next, F full screen
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (showQuitConfirm || timer.isComplete) return
@@ -113,6 +124,8 @@ export function TimerDisplay({ workout }: Props) {
         e.preventDefault(); handleNext()
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault(); handlePrev()
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault(); toggleFullscreen()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -316,9 +329,162 @@ export function TimerDisplay({ workout }: Props) {
     </div>
   )
 
+  // ── Desktop player (≥768px) ─────────────────────────────────────────────
+  const stepTitle = (i: number) => {
+    const s = segs[i]
+    if (s.phase === 'rest') return 'Rest'
+    if (workout.type === 'hiit') return `Interval ${s.exerciseIndex + 1}`
+    const t = describeExercise(s.label, segExercise(workout, s), isRun)
+    return t.detail ? `${t.title} — ${t.detail}` : t.title
+  }
+
+  const roundPanel = model.roundSteps.length > 0 && (
+    <div className="w-[min(380px,34vw)] shrink-0 self-center max-h-full overflow-y-auto rounded-3xl p-6" style={{ backgroundColor: 'rgba(0,0,0,0.32)' }}>
+      <p className="text-white/75 text-[13px] font-bold tracking-[0.14em] uppercase mb-3">
+        {timer.isWarmup || focus?.warmup ? 'Warm-up round' : 'This round'}{model.rounds > 1 ? ` · ${model.round}/${model.rounds}` : ''}
+      </p>
+      <ol className="flex flex-col gap-1">
+        {model.roundSteps.map((st) => {
+          const done = st.idx < idx
+          const current = st.idx === idx
+          const isRest = st.phase === 'rest'
+          return (
+            <li key={st.idx} className="flex items-center gap-3 rounded-xl px-3"
+              style={{ minHeight: 44, backgroundColor: current ? color : 'transparent', color: current ? '#0a0a14' : isRest ? PHASE_COLOR.rest : done ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.92)' }}>
+              <span className="w-4 shrink-0 flex justify-center">
+                {done ? <CheckIcon size={15} color={workColor(workout, segs[st.idx])} /> : current ? <PlayIcon size={13} /> : null}
+              </span>
+              <span className={`flex-1 min-w-0 truncate text-[17px] ${current ? 'font-bold' : 'font-medium'} ${done ? 'line-through' : ''}`}>{stepTitle(st.idx)}</span>
+              <span className={`tabular-nums text-[17px] ${current ? 'font-bold' : ''}`}>{fmtClock(current ? timer.timeRemaining : st.duration)}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+
+  const deskBig = 'clamp(160px, 19vw, 300px)'
+  const deskLeft = layout === 'interlude' ? (
+    <div className="flex flex-col items-center text-center w-full max-w-2xl">
+      <p className="font-black tracking-[0.14em] uppercase" style={{ fontSize: 'clamp(28px, 2.6vw, 40px)', color }}>{label}</p>
+      <p className="font-black tabular-nums leading-none" style={{ fontSize: deskBig, color: glow(color), letterSpacing: '-0.04em' }}>{fmtClock(timer.timeRemaining)}</p>
+      <button onClick={handleAddTime} className="mt-2 px-7 rounded-full text-white font-bold text-lg transition-transform active:scale-95"
+        style={{ minHeight: 52, backgroundColor: 'rgba(255,255,255,0.12)' }} aria-label="Add 15 seconds">+15 s</button>
+      {focus && (
+        <div className="w-full text-left rounded-3xl px-7 py-5 mt-8" style={{ backgroundColor: `${upNextColor}1f`, border: `1.5px solid ${upNextColor}66` }}>
+          <p className="font-bold text-base tracking-widest uppercase" style={{ color: upNextColor }}>
+            Up next{model.blockSize > 0 ? ` · ${model.position} of ${model.blockSize}` : ''}
+          </p>
+          <p className="text-white font-bold leading-tight mt-1" style={{ fontSize: 'clamp(30px, 3vw, 44px)' }}>{text.title}</p>
+          <p className="font-bold mt-1" style={{ fontSize: 'clamp(20px, 1.8vw, 28px)', color: upNextColor }}>
+            {[text.reps ? `${text.reps.count} ${text.reps.unit}` : text.detail, fmtClock(focus.duration)].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+      )}
+    </div>
+  ) : (
+    <div className="flex flex-col items-center text-center w-full">
+      <p className="font-black tracking-[0.14em] uppercase" style={{ fontSize: 'clamp(18px, 1.6vw, 24px)', color }}>
+        {label}{model.rounds > 1 ? ` · Round ${model.round}/${model.rounds}` : ''}
+      </p>
+      <p className="text-white font-black leading-[1.05] tracking-tight mt-2 line-clamp-2" style={{ fontSize: 'clamp(44px, 5vw, 76px)' }}>{title}</p>
+      {layout === 'reps' && text.reps ? (
+        <>
+          <p className="font-black tabular-nums leading-none mt-4 whitespace-nowrap"
+            style={{ fontSize: text.reps.count.length > 3 ? 'clamp(120px, 13vw, 240px)' : deskBig, color, letterSpacing: '-0.04em' }}>{text.reps.count}</p>
+          <p className="font-bold" style={{ fontSize: 'clamp(28px, 2.6vw, 40px)', color }}>{text.reps.unit}</p>
+          <p className="flex items-center gap-2 text-white/75 font-semibold mt-4" style={{ fontSize: 22 }}>
+            <StopwatchIcon size={22} /> {fmtClock(timer.timeRemaining)} left on this one
+          </p>
+        </>
+      ) : (
+        <>
+          {text.detail && <p className="font-bold mt-1" style={{ fontSize: 'clamp(24px, 2.4vw, 36px)', color }}>{text.detail}</p>}
+          <p className="font-black tabular-nums leading-none mt-4" style={{ fontSize: deskBig, color: glow(color), letterSpacing: '-0.04em' }}>{fmtClock(timer.timeRemaining)}</p>
+        </>
+      )}
+    </div>
+  )
+
+  const kbd = (k: React.ReactNode) => (
+    <kbd className="inline-flex items-center justify-center min-w-7 h-7 px-2 rounded-md font-sans font-bold text-[13px]" style={{ backgroundColor: 'rgba(255,255,255,0.14)', color: '#fff' }}>{k}</kbd>
+  )
+
+  const deskControls = (
+    <div className="flex items-center gap-4">
+      {layout === 'interlude' ? (
+        <>
+          {roundBtn(72, handleToggle, timer.isRunning ? 'Pause' : 'Play', timer.isRunning ? <PauseIcon size={26} /> : <PlayIcon size={26} />)}
+          <button onClick={handleNext} className="rounded-full flex items-center justify-center gap-2.5 font-bold px-10 transition-transform active:scale-[0.98]"
+            style={{ height: 72, fontSize: 22, backgroundColor: color, color: '#0a0a14' }}>
+            {skipLabel} <NextIcon size={22} />
+          </button>
+        </>
+      ) : layout === 'reps' ? (
+        <>
+          {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
+          <button onClick={handleNext} className="rounded-full flex items-center justify-center gap-2.5 font-bold px-12 transition-transform active:scale-[0.98]"
+            style={{ height: 72, fontSize: 24, backgroundColor: color, color: '#0a0a14' }}>
+            Done <CheckIcon size={24} />
+          </button>
+          {roundBtn(72, handleToggle, timer.isRunning ? 'Pause' : 'Play', timer.isRunning ? <PauseIcon size={26} /> : <PlayIcon size={26} />)}
+        </>
+      ) : (
+        <>
+          {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
+          {roundBtn(96, handleToggle, timer.isRunning ? 'Pause' : 'Play', playIcon, true)}
+          {roundBtn(72, handleNext, 'Next', <NextIcon />)}
+        </>
+      )}
+    </div>
+  )
+
+  const desktop = (
+    <div className="relative flex flex-col h-full">
+      {/* Progress fill sweeps left to right during timed work */}
+      {layout === 'time' && (
+        <div className="absolute inset-y-0 left-0 pointer-events-none" style={{ width: `${progress * 100}%`, backgroundColor: tint(color, 22), transition: 'width 1s linear' }} />
+      )}
+      <div className="relative z-10 flex flex-col h-full px-8 pt-6 pb-7">
+        <div className="flex items-center gap-4">
+          {roundBtn(48, () => setShowQuitConfirm(true), 'Close workout', <CloseIcon size={20} />)}
+          <p className="flex-1 min-w-0 truncate text-white font-bold text-lg">{workout.name}</p>
+          <p className="text-white font-bold text-lg tabular-nums">{fmtClock(left)} left</p>
+          {roundBtn(48, toggleSound, soundEnabled ? 'Mute sounds' : 'Unmute sounds', <SoundIcon on={soundEnabled} />)}
+          {roundBtn(48, toggleFullscreen, isFullscreen ? 'Exit full screen' : 'Full screen', <FullscreenIcon exit={isFullscreen} />)}
+        </div>
+        <div className="flex gap-1.5 mt-5" role="progressbar" aria-label="Exercises in this block" aria-valuemin={0} aria-valuemax={model.blockSize} aria-valuenow={model.position}>
+          {model.bar.map((b, i) => (
+            <div key={i} className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}>
+              <div className="h-full rounded-full" style={{ width: `${b.fill * 100}%`, backgroundColor: color, transition: 'width 1s linear' }} />
+            </div>
+          ))}
+        </div>
+
+        <div className="flex-1 min-h-0 flex gap-10 mt-6">
+          <div className="flex-1 min-w-0 flex flex-col items-center justify-center">{deskLeft}</div>
+          {roundPanel}
+        </div>
+
+        <div className="flex items-center gap-8 mt-6">
+          <div className="flex-1 flex items-center justify-center gap-8 flex-wrap">
+            {deskControls}
+            <div className="flex items-center gap-2 text-white/75 text-sm font-medium" aria-hidden="true">
+              {kbd('Space')} <span className="mr-2">{timer.isRunning ? 'pause' : 'play'}</span>
+              {kbd('←')}{kbd('→')} <span className="mr-2">prev / next</span>
+              {kbd('F')} <span>full screen</span>
+            </div>
+          </div>
+          {(timer.isWarmup || canSkipBlock) && <div className="shrink-0">{secondaryLinks}</div>}
+        </div>
+      </div>
+    </div>
+  )
+
   return (
     <div className="h-[100dvh] select-none relative overflow-hidden" style={{ backgroundColor: tint(color, 12), transition: 'background-color 0.5s ease' }}>
-      {mobile}
+      <div className="h-full md:hidden">{mobile}</div>
+      <div className="h-full hidden md:block">{desktop}</div>
 
       {timingDebug && <TimingDebugPanel />}
 
