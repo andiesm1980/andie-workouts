@@ -101,6 +101,8 @@ export function TimerDisplay({ workout }: Props) {
   const handleToggle = () => { initAudio(); haptic('tap'); timer.toggle() }
   const toggleSound = () => storeSoundEnabled(!soundEnabled)
   const handleNext = () => { haptic('tap'); timer.skipToNext() }
+  // Wide action buttons move on and keep (or get) the timer going
+  const handleAdvance = () => { initAudio(); haptic('tap'); timer.skipToNext(true) }
   const handlePrev = () => { haptic('tap'); timer.skipToPrev() }
   const handleSkipBlock = () => { haptic('tap'); timer.skipToNextBreak() }
   const handleSkipWarmup = () => { haptic('tap'); setWarmupSkipped(true); timer.skipWarmup() }
@@ -283,7 +285,7 @@ export function TimerDisplay({ workout }: Props) {
   const controls = layout === 'interlude' ? (
     <div className="flex items-center gap-3">
       {roundBtn(72, handleToggle, timer.isRunning ? 'Pause' : 'Play', timer.isRunning ? <PauseIcon size={26} /> : <PlayIcon size={26} />)}
-      <button onClick={handleNext} className="flex-1 rounded-full flex items-center justify-center gap-2.5 font-bold transition-transform active:scale-[0.98]"
+      <button onClick={handleAdvance} className="flex-1 rounded-full flex items-center justify-center gap-2.5 font-bold transition-transform active:scale-[0.98]"
         style={{ height: 72, fontSize: 22, backgroundColor: color, color: '#0a0a14' }}>
         {skipLabel} <NextIcon size={22} />
       </button>
@@ -291,7 +293,7 @@ export function TimerDisplay({ workout }: Props) {
   ) : layout === 'reps' ? (
     <div className="flex items-center gap-3">
       {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
-      <button onClick={handleNext} className="flex-1 rounded-full flex items-center justify-center gap-2.5 font-bold transition-transform active:scale-[0.98]"
+      <button onClick={handleAdvance} className="flex-1 rounded-full flex items-center justify-center gap-2.5 font-bold transition-transform active:scale-[0.98]"
         style={{ height: 72, fontSize: 24, backgroundColor: color, color: '#0a0a14' }}>
         Done <CheckIcon size={24} />
       </button>
@@ -409,7 +411,7 @@ export function TimerDisplay({ workout }: Props) {
       {layout === 'interlude' ? (
         <>
           {roundBtn(72, handleToggle, timer.isRunning ? 'Pause' : 'Play', timer.isRunning ? <PauseIcon size={26} /> : <PlayIcon size={26} />)}
-          <button onClick={handleNext} className="rounded-full flex items-center justify-center gap-2.5 font-bold px-10 transition-transform active:scale-[0.98]"
+          <button onClick={handleAdvance} className="rounded-full flex items-center justify-center gap-2.5 font-bold px-10 transition-transform active:scale-[0.98]"
             style={{ height: 72, fontSize: 22, backgroundColor: color, color: '#0a0a14' }}>
             {skipLabel} <NextIcon size={22} />
           </button>
@@ -417,7 +419,7 @@ export function TimerDisplay({ workout }: Props) {
       ) : layout === 'reps' ? (
         <>
           {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
-          <button onClick={handleNext} className="rounded-full flex items-center justify-center gap-2.5 font-bold px-12 transition-transform active:scale-[0.98]"
+          <button onClick={handleAdvance} className="rounded-full flex items-center justify-center gap-2.5 font-bold px-12 transition-transform active:scale-[0.98]"
             style={{ height: 72, fontSize: 24, backgroundColor: color, color: '#0a0a14' }}>
             Done <CheckIcon size={24} />
           </button>

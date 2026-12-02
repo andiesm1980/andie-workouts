@@ -293,10 +293,15 @@ export function useTimer(workout: Workout) {
     setState({ segmentIndex: 0, timeRemaining: segmentsRef.current[0]?.duration ?? 0, isRunning: false, isComplete: false })
   }, [clearBeeps])
 
-  const skipToNext = useCallback(() => {
+  // run: also start the timer if it was paused ("Start now", "Skip rest", "Done")
+  const skipToNext = useCallback((run = false) => {
+    const wasRunning = stateRef.current.isRunning
     clearBeeps()
     endAtRef.current = Date.now() // anchor to now so next segment isn't inflated by remaining time
     advanceSegment(stateRef.current.segmentIndex, segmentsRef.current)
+    if (run && !wasRunning) setState((s) => (s.isComplete ? s : { ...s, isRunning: true }))
+    // Still paused: don't leave the new segment's countdown beeps armed
+    else if (!wasRunning) clearBeeps()
   }, [advanceSegment, clearBeeps])
 
   const skipToNextBreak = useCallback(() => {
@@ -317,7 +322,8 @@ export function useTimer(workout: Workout) {
     }
     const dur = segs[targetIdx].duration
     endAtRef.current = Date.now() + dur * 1000
-    scheduleBeeps(endAtRef.current)
+    // Paused: move without arming the countdown; play/resume arms it
+    if (stateRef.current.isRunning) scheduleBeeps(endAtRef.current)
     playPhaseStart()
     haptic('break')
     setState((s) => ({ ...s, segmentIndex: targetIdx, timeRemaining: dur }))
