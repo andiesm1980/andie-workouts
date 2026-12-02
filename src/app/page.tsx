@@ -5,19 +5,21 @@ import { useRouter } from 'next/navigation'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { WorkoutCard } from '@/components/workout/WorkoutCard'
 import { WorkoutDetail } from '@/components/workout/WorkoutDetail'
-import { generateId } from '@/lib/workoutUtils'
+import { generateId, computeTotalTime, computeWarmupTime, accentText } from '@/lib/workoutUtils'
 import { exportWorkouts, parseImportFile } from '@/lib/exportImport'
 import { useDrag } from '@/hooks/useDrag'
 import type { Workout, WorkoutType } from '@/types/workout'
 import { TypePickerSheet } from '@/components/home/TypePickerSheet'
 import { OverflowSheet } from '@/components/home/OverflowSheet'
-import { SchedulingSheet, DAYS } from '@/components/home/SchedulingSheet'
+import { SchedulingSheet } from '@/components/home/SchedulingSheet'
 import { SettingsSheet } from '@/components/home/SettingsSheet'
 import { RemindersSheet } from '@/components/home/RemindersSheet'
 import { WarmupTemplatesSheet } from '@/components/home/WarmupTemplatesSheet'
 import { ReminderBanner } from '@/components/reminders/ReminderBanner'
 import { useActiveReminders } from '@/hooks/useActiveReminders'
 import { pushPage } from '@/lib/nav'
+import { WeekCard, StreakPill } from '@/components/home/WeekCard'
+import { computeWeeklyStreak, dayStart, DAY_KEYS } from '@/lib/week'
 
 const TYPE_COLOR: Record<string, string> = {
   hiit: '#f0407a',
@@ -89,21 +91,22 @@ function newWorkout(type: WorkoutType): Workout {
 
 const JS_TO_KEY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
-const DAY_SHORT: Record<string, string> = { mon: 'M', tue: 'T', wed: 'W', thu: 'T', fri: 'F', sat: 'S', sun: 'S' }
 
 export default function HomePage() {
   const router = useRouter()
   const { workouts, sessions, addWorkout, deleteWorkout, clearHistory, moveWorkout, reminderDays, lastBackupAt, reminderSnoozedAt, setLastBackupAt, setReminderSnoozedAt, schedule } = useWorkoutStore()
   const todayKey = JS_TO_KEY[new Date().getDay()]
 
-  const streak = useMemo(() => {
-    if (sessions.length === 0) return 0
-    const today = new Date(); today.setHours(0, 0, 0, 0)
-    const sessionDays = new Set(sessions.map(s => { const d = new Date(s.date); d.setHours(0, 0, 0, 0); return d.getTime() }))
-    let count = 0; let check = today.getTime()
-    while (sessionDays.has(check)) { count++; check -= 86400000 }
-    return count
-  }, [sessions])
+  // Frozen per visit to the home screen; good enough for day-level stats
+  const [now] = useState(() => Date.now())
+  const streak = useMemo(() => computeWeeklyStreak(sessions, schedule, now), [sessions, schedule, now])
+
+  // Day chips on the cards: which weekdays each workout is planned for
+  const daysByWorkout = useMemo(() => {
+    const m = new Map<string, string[]>()
+    DAY_KEYS.forEach((k) => { const id = schedule[k]; if (id && id !== '__rest__') m.set(id, [...(m.get(id) ?? []), k]) })
+    return m
+  }, [schedule])
 
   const weekStart = useMemo(() => {
     const d = new Date(); d.setHours(0, 0, 0, 0)
@@ -272,19 +275,13 @@ export default function HomePage() {
 
         <div className="flex items-end justify-between mb-5">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <p className="text-white/25 text-xs font-semibold tracking-widest uppercase">
-                {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
-              </p>
-              {streak > 0 && (
-                <span className="text-[11px] font-bold px-1.5 py-px rounded-full" style={{ backgroundColor: 'rgba(251,191,36,0.15)', color: '#fbbf24' }}>
-                  {streak > 1 ? `🔥 ${streak}` : '🔥 1'}
-                </span>
-              )}
-            </div>
-            <h1 className="text-white text-3xl font-semibold tracking-tight">Workouts</h1>
+            <p className="text-white/60 text-xs font-semibold tracking-widest uppercase mb-1">
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+            </p>
+            <h1 className="text-white text-3xl font-bold tracking-tight">Workouts</h1>
           </div>
           <div className="flex items-center gap-2">
+            <StreakPill weeks={streak} />
             {/* New — desktop only (mobile uses FAB) */}
             <button
               onClick={() => setShowPicker(true)}
@@ -382,34 +379,9 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Week schedule strip */}
-      <div className="px-6 pt-4 pb-2">
-        <div className="flex justify-between">
-          {DAYS.map(({ key }) => {
-            const assignedId = schedule[key]
-            const isRest = assignedId === '__rest__'
-            const assignedWorkout = assignedId && !isRest ? workouts.find(w => w.id === assignedId) : null
-            const isToday = key === todayKey
-            return (
-              <button
-                key={key}
-                onClick={() => setSchedulingDay(key)}
-                className="flex flex-col items-center gap-1.5 py-1 px-1 rounded-xl transition-all"
-                style={{ minWidth: 36, backgroundColor: isToday ? 'rgba(255,255,255,0.05)' : 'transparent' }}
-              >
-                <span className="text-[10px] font-semibold" style={{ color: isToday ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.25)' }}>{DAY_SHORT[key]}</span>
-                {isRest ? (
-                  <span className="text-[9px] leading-none" style={{ color: 'rgba(255,255,255,0.2)' }}>Zzz</span>
-                ) : (
-                  <div
-                    className="w-2 h-2 rounded-full transition-colors"
-                    style={{ backgroundColor: assignedWorkout?.accentColor ?? (isToday ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.07)') }}
-                  />
-                )}
-              </button>
-            )
-          })}
-        </div>
+      {/* This week: plan + progress */}
+      <div className="px-6 pt-2 pb-4">
+        <WeekCard sessions={sessions} schedule={schedule} workouts={workouts} now={now} onDay={setSchedulingDay} />
       </div>
 
       <div className="h-px mx-6 shrink-0" style={{ backgroundColor: 'rgba(255,255,255,0.06)' }} />
@@ -448,53 +420,46 @@ export default function HomePage() {
               const todayWorkoutId = schedule[todayKey]
               if (todayWorkoutId === '__rest__') {
                 return (
-                  <div className="flex items-center gap-3 rounded-2xl px-4 py-3 mb-4" style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                    <span className="text-base leading-none">😴</span>
+                  <div className="flex items-center gap-4 rounded-3xl px-5 py-4 mb-5" style={{ backgroundColor: '#1b1b25', border: '1px solid rgba(255,255,255,0.07)' }}>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
                     <div>
-                      <p className="text-white/40 text-[10px] font-semibold tracking-widest uppercase">Today</p>
-                      <p className="text-white/60 text-sm font-medium">Rest day</p>
+                      <p className="text-white/70 text-xs font-bold tracking-widest uppercase">Today</p>
+                      <p className="text-white text-lg font-bold">Rest day</p>
                     </div>
                   </div>
                 )
               }
-              const todayWorkout = todayWorkoutId ? workouts.find(w => w.id === todayWorkoutId) : null
-              if (todayWorkout) {
-                return (
+              const planned = todayWorkoutId ? workouts.find(w => w.id === todayWorkoutId) : undefined
+              const w = planned ?? todaySuggestion
+              if (!w) return null
+              const accent = w.accentColor ?? '#f0407a'
+              const doneToday = sessions.some(s => dayStart(s.date) === dayStart(now))
+              const exCount = (w.exerciseGroups ?? []).reduce((n, g) => n + (g.exercises?.length ?? 0), 0)
+              const mins = Math.round((computeTotalTime(w) + computeWarmupTime(w)) / 60)
+              const meta = [w.type === 'hiit' ? 'HIIT' : w.type === 'run' ? 'Run' : 'Circuit', w.type === 'circuit' && exCount ? `${exCount} exercises` : null, `${mins} min`].filter(Boolean).join(' · ')
+              return (
+                <div
+                  onClick={() => handleSelect(w.id)}
+                  role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && handleSelect(w.id)}
+                  aria-label={`Open ${w.name}`}
+                  className="rounded-3xl p-5 mb-5 cursor-pointer"
+                  style={{ backgroundColor: `${accent}14`, border: `1px solid ${accent}45` }}
+                >
+                  <p className="text-[13px] font-bold tracking-widest uppercase" style={{ color: accent }}>
+                    {planned ? (doneToday ? 'Today · done' : 'Today') : 'Suggested for today'}
+                  </p>
+                  <p className="text-white text-[22px] font-bold leading-tight mt-1">{w.name}</p>
+                  <p className="text-white/70 text-sm mt-1">{meta}</p>
                   <button
-                    onClick={() => handleSelect(todayWorkout.id)}
-                    className="flex items-center gap-3 rounded-2xl px-4 py-3 mb-4 w-full text-left transition-all active:scale-98"
-                    style={{ backgroundColor: `${todayWorkout.accentColor ?? '#f0407a'}14`, border: `1px solid ${todayWorkout.accentColor ?? '#f0407a'}25` }}
+                    onClick={(e) => { e.stopPropagation(); pushPage(router, `/timer/${w.id}`) }}
+                    className="w-full mt-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2.5 transition-transform active:scale-[0.98]"
+                    style={{ height: 56, backgroundColor: accent, color: accentText(accent) }}
                   >
-                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: todayWorkout.accentColor ?? '#f0407a' }} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-white/40 text-[10px] font-semibold tracking-widest uppercase">Today</p>
-                      <p className="text-white/80 text-sm font-medium truncate">{todayWorkout.name}</p>
-                    </div>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="9 18 15 12 9 6" />
-                    </svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5l13 7.5-13 7.5v-15z" /></svg>
+                    Start workout
                   </button>
-                )
-              }
-              if (todaySuggestion) {
-                return (
-                  <button
-                    onClick={() => handleSelect(todaySuggestion.id)}
-                    className="flex items-center gap-3 rounded-2xl px-4 py-3 mb-4 w-full text-left transition-all active:scale-98"
-                    style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
-                  >
-                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: todaySuggestion.accentColor ?? '#f0407a', opacity: 0.6 }} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-white/30 text-[10px] font-semibold tracking-widest uppercase">Suggested for today</p>
-                      <p className="text-white/65 text-sm font-medium truncate">{todaySuggestion.name}</p>
-                    </div>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="9 18 15 12 9 6" />
-                    </svg>
-                  </button>
-                )
-              }
-              return null
+                </div>
+              )
             })()}
           {filtered.map((workout, i) => {
             const globalIdx = workouts.indexOf(workout)
@@ -511,6 +476,7 @@ export default function HomePage() {
                 >
                   <WorkoutCard
                     workout={workout}
+                    days={daysByWorkout.get(workout.id) ?? []}
                     onSelect={handleSelect}
                     selected={selectedId === workout.id}
                     onDelete={() => setDeletingId(workout.id)}

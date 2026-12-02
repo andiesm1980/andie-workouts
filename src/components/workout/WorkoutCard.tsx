@@ -18,9 +18,10 @@ interface Props {
   selected?: boolean
   onDelete?: () => void
   onDragHandlePointerDown?: (e: React.PointerEvent) => void
+  days?: string[] // weekdays this workout is planned for ('mon', …)
 }
 
-export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandlePointerDown }: Props) {
+export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandlePointerDown, days = [] }: Props) {
   const accent = workout.accentColor ?? TYPE_COLOR[workout.type]
   const total = computeTotalTime(workout)
   const warmupTime = computeWarmupTime(workout)
@@ -84,6 +85,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
   const isAnimating = !swipe.current
 
   const typeLabel = workout.type === 'hiit' ? 'HIIT' : workout.type === 'run' ? 'Run' : 'Circuit'
+  const dayChip = days.length ? days.map((d) => d.toUpperCase()).join(' · ') : 'ANY DAY'
 
   return (
     <div
@@ -116,7 +118,12 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
 
       {/* Sliding card content */}
       <div
-        className="flex items-center gap-2 py-4 px-2"
+        onClick={handleSelect}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => e.key === 'Enter' && handleSelect()}
+        aria-label={`Open ${workout.name}`}
+        className="flex items-center gap-2 py-4 px-2 cursor-pointer"
         style={{
           transform: `translateX(${offset}px)`,
           transition: isAnimating ? 'transform 0.25s ease' : 'none',
@@ -132,6 +139,8 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
         {onDragHandlePointerDown && (
           <div
             onPointerDown={(e) => { e.stopPropagation(); onDragHandlePointerDown(e) }}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Reorder ${workout.name}`}
             style={{ cursor: 'grab', touchAction: 'none' }}
             className="shrink-0 flex flex-col gap-[3px] py-1"
           >
@@ -145,13 +154,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
           </div>
         )}
 
-        <div
-          onClick={handleSelect}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => e.key === 'Enter' && handleSelect()}
-          className="flex flex-1 items-center gap-3 cursor-pointer min-w-0"
-        >
+        <div className="flex flex-1 items-center gap-3 min-w-0">
           <div className="flex-1 min-w-0">
             {/* Name row */}
             <div className="flex items-center gap-1.5 min-w-0">
@@ -165,12 +168,12 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
 
             {/* Detail row */}
             <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-              {/* Type badge: mobile only */}
+              {/* Planned day(s) */}
               <span
-                className="sm:hidden text-[11px] font-semibold px-1.5 py-px rounded shrink-0"
-                style={{ backgroundColor: accent + '18', color: accent }}
+                className="text-xs font-bold px-1.5 py-px rounded shrink-0 tracking-wide"
+                style={days.length ? { backgroundColor: accent + '22', color: accent } : { backgroundColor: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.7)' }}
               >
-                {typeLabel}
+                {dayChip}
               </span>
 
               {/* Desktop-only detail text */}
