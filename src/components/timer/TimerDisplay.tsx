@@ -12,7 +12,7 @@ import type { Workout } from '@/types/workout'
 import { goHome } from '@/lib/nav'
 import { buildPlayerModel, describeExercise, fmtClock, phaseColor, phaseLabel, segExercise, workColor, PHASE_COLOR, type PlayerSegment } from '@/lib/playerModel'
 import { CompletionScreen } from './CompletionScreen'
-import { CloseIcon, SoundIcon, PrevIcon, NextIcon, PlayIcon, PauseIcon, CheckIcon, StopwatchIcon, FullscreenIcon } from './icons'
+import { CloseIcon, SoundIcon, PrevIcon, NextIcon, PlayIcon, PauseIcon, CheckIcon, FullscreenIcon } from './icons'
 
 function TimingDebugPanel() {
   const lines = useSyncExternalStore(subscribeTimingLog, getTimingLog, getTimingLog)
@@ -167,12 +167,16 @@ export function TimerDisplay({ workout }: Props) {
   const text = focus ? describeExercise(focus.label, focusEx, isRun) : { title: label }
   const isInterlude = seg?.phase === 'rest' || seg?.phase === 'warmup' || seg?.phase === 'break'
   const layout: 'interlude' | 'reps' | 'time' = isInterlude ? 'interlude' : seg?.phase === 'work' && text.reps ? 'reps' : 'time'
-  const title = seg?.phase === 'cooldown' ? 'Cool down' : workout.type === 'hiit' ? `Interval ${(seg?.exerciseIndex ?? 0) + 1}` : text.title
+  // HIIT intervals have no exercise names: "Work" with the interval as the detail
+  const title = seg?.phase === 'cooldown' ? 'Cool down' : workout.type === 'hiit' ? 'Work' : text.title
+  // One detail line under the name: reps ("8–10 reps", "15 per side"), "Left leg", a pace, or the HIIT interval
+  const detail = workout.type === 'hiit' && model.blockSize > 0 ? `Interval ${model.position} of ${model.blockSize}`
+    : text.reps ? `${text.reps.count} ${text.reps.unit}`
+    : text.detail
   const next = segs[idx + 1]
   const nextText = next ? (next.phase === 'work' ? describeExercise(next.label, segExercise(workout, next), isRun).title : phaseLabel(workout, next)) : 'Finish'
   const counter = model.blockSize > 0 ? `${model.position} of ${model.blockSize}${model.rounds > 1 ? ` · Round ${model.round}/${model.rounds}` : ''}` : ''
   const upNextColor = workColor(workout, focus)
-  const skipLabel = seg?.phase === 'rest' ? 'Skip rest' : seg?.phase === 'break' ? 'Skip break' : 'Start now'
   const blockWord = isRun ? 'block' : 'superset'
   const canSkipBlock = hasGroups && !timer.isWarmup && (seg?.phase === 'work' || seg?.phase === 'rest')
   const playIcon = timer.isRunning ? <PauseIcon size={30} color="#0a0a14" /> : <PlayIcon size={30} color="#0a0a14" />
@@ -228,11 +232,12 @@ export function TimerDisplay({ workout }: Props) {
     </div>
   )
 
-  const timeView = (
+  // Same layout for timed and rep-based exercises: name, one detail line, big timer
+  const exerciseView = (
     <div className="flex-1 min-h-0 flex flex-col cursor-pointer" onClick={handleToggle}>
       <div className="flex-1 flex flex-col items-center justify-center text-center px-5">
         <p className="text-white font-bold leading-[1.08] tracking-tight line-clamp-3" style={{ fontSize: titleSize(title, 38) }}>{title}</p>
-        {text.detail && <p className="font-bold mt-1.5" style={{ fontSize: 22, color }}>{text.detail}</p>}
+        {detail && <p className="font-bold mt-1.5" style={{ fontSize: 22, color }}>{detail}</p>}
         <p className="font-black tabular-nums leading-none mt-4"
           style={{ fontSize: bigFont(fmtClock(timer.timeRemaining), 168, 44), color: glow(color), letterSpacing: '-0.04em' }}>
           {fmtClock(timer.timeRemaining)}
@@ -241,17 +246,6 @@ export function TimerDisplay({ workout }: Props) {
           {timer.isRunning ? 'Tap anywhere to pause' : 'Paused · tap anywhere to resume'}
         </p>
       </div>
-    </div>
-  )
-
-  const repsView = text.reps && (
-    <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center px-5">
-      <p className="text-white font-bold leading-[1.08] tracking-tight line-clamp-3" style={{ fontSize: titleSize(title, 40) }}>{title}</p>
-      <p className="font-black tabular-nums leading-none mt-3" style={{ fontSize: bigFont(text.reps.count, 150, 38), color, letterSpacing: '-0.04em' }}>{text.reps.count}</p>
-      <p className="font-bold mt-1" style={{ fontSize: 30, color }}>{text.reps.unit}</p>
-      <p className="flex items-center gap-2 text-white/75 font-semibold mt-5" style={{ fontSize: 20 }}>
-        <StopwatchIcon size={20} /> {fmtClock(timer.timeRemaining)} left on this one
-      </p>
     </div>
   )
 
@@ -282,40 +276,25 @@ export function TimerDisplay({ workout }: Props) {
     </div>
   )
 
-  const controls = layout === 'interlude' ? (
-    <div className="flex items-center gap-3">
-      {roundBtn(72, handleToggle, timer.isRunning ? 'Pause' : 'Play', timer.isRunning ? <PauseIcon size={26} /> : <PlayIcon size={26} />)}
-      <button onClick={handleAdvance} className="flex-1 rounded-full flex items-center justify-center gap-2.5 font-bold transition-transform active:scale-[0.98]"
-        style={{ height: 72, fontSize: 22, backgroundColor: color, color: '#0a0a14' }}>
-        {skipLabel} <NextIcon size={22} />
-      </button>
-    </div>
-  ) : layout === 'reps' ? (
-    <div className="flex items-center gap-3">
-      {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
-      <button onClick={handleAdvance} className="flex-1 rounded-full flex items-center justify-center gap-2.5 font-bold transition-transform active:scale-[0.98]"
-        style={{ height: 72, fontSize: 24, backgroundColor: color, color: '#0a0a14' }}>
-        Done <CheckIcon size={24} />
-      </button>
-      {roundBtn(72, handleToggle, timer.isRunning ? 'Pause' : 'Play', timer.isRunning ? <PauseIcon size={26} /> : <PlayIcon size={26} />)}
-    </div>
-  ) : (
+  // Same controls everywhere. During a rest/get ready, "next" also starts a paused timer
+  const onNext = layout === 'interlude' ? handleAdvance : handleNext
+  const controls = (
     <div className="flex items-center justify-between">
       {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
       {roundBtn(96, handleToggle, timer.isRunning ? 'Pause' : 'Play', playIcon, true)}
-      {roundBtn(72, handleNext, 'Next', <NextIcon />)}
+      {roundBtn(72, onNext, 'Next', <NextIcon />)}
     </div>
   )
 
+  const fillPct = layout === 'interlude' ? 18 : 24
+
   const mobile = (
     <div className="relative flex flex-col h-full">
-      {/* Progress fill rises from the bottom during timed work */}
-      {layout === 'time' && (
-        <div className="absolute inset-x-0 bottom-0 pointer-events-none" style={{ height: `${progress * 100}%`, backgroundColor: tint(color, 24), transition: 'height 1s linear' }} />
-      )}
+      {/* Progress fill rises from the bottom with the current phase */}
+      <div className="absolute inset-x-0 bottom-0 pointer-events-none" style={{ height: `${progress * 100}%`, backgroundColor: tint(color, fillPct), transition: 'height 1s linear' }} />
       <div className="relative z-10 flex flex-col h-full">
         {header}
-        {layout === 'interlude' ? interludeView : layout === 'reps' ? repsView : timeView}
+        {layout === 'interlude' ? interludeView : exerciseView}
         <div className="shrink-0 px-5 flex flex-col gap-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
           {(layout !== 'interlude' || timer.isWarmup) && secondaryLinks}
           {layout !== 'interlude' && nextCard}
@@ -329,7 +308,7 @@ export function TimerDisplay({ workout }: Props) {
   const stepTitle = (i: number) => {
     const s = segs[i]
     if (s.phase === 'rest') return 'Rest'
-    if (workout.type === 'hiit') return `Interval ${s.exerciseIndex + 1}`
+    if (workout.type === 'hiit') return `Work · interval ${segs.filter((x, j) => j <= i && x.phase === 'work').length}`
     const t = describeExercise(s.label, segExercise(workout, s), isRun)
     return t.detail ? `${t.title} — ${t.detail}` : t.title
   }
@@ -384,21 +363,8 @@ export function TimerDisplay({ workout }: Props) {
         {label}{model.rounds > 1 ? ` · Round ${model.round}/${model.rounds}` : ''}
       </p>
       <p className="text-white font-black leading-[1.05] tracking-tight mt-2 line-clamp-2" style={{ fontSize: 'clamp(44px, 5vw, 76px)' }}>{title}</p>
-      {layout === 'reps' && text.reps ? (
-        <>
-          <p className="font-black tabular-nums leading-none mt-4 whitespace-nowrap"
-            style={{ fontSize: text.reps.count.length > 3 ? 'clamp(120px, 13vw, 240px)' : deskBig, color, letterSpacing: '-0.04em' }}>{text.reps.count}</p>
-          <p className="font-bold" style={{ fontSize: 'clamp(28px, 2.6vw, 40px)', color }}>{text.reps.unit}</p>
-          <p className="flex items-center gap-2 text-white/75 font-semibold mt-4" style={{ fontSize: 22 }}>
-            <StopwatchIcon size={22} /> {fmtClock(timer.timeRemaining)} left on this one
-          </p>
-        </>
-      ) : (
-        <>
-          {text.detail && <p className="font-bold mt-1" style={{ fontSize: 'clamp(24px, 2.4vw, 36px)', color }}>{text.detail}</p>}
-          <p className="font-black tabular-nums leading-none mt-4" style={{ fontSize: deskBig, color: glow(color), letterSpacing: '-0.04em' }}>{fmtClock(timer.timeRemaining)}</p>
-        </>
-      )}
+      {detail && <p className="font-bold mt-1" style={{ fontSize: 'clamp(24px, 2.4vw, 36px)', color }}>{detail}</p>}
+      <p className="font-black tabular-nums leading-none mt-4" style={{ fontSize: deskBig, color: glow(color), letterSpacing: '-0.04em' }}>{fmtClock(timer.timeRemaining)}</p>
     </div>
   )
 
@@ -408,39 +374,16 @@ export function TimerDisplay({ workout }: Props) {
 
   const deskControls = (
     <div className="flex items-center gap-4">
-      {layout === 'interlude' ? (
-        <>
-          {roundBtn(72, handleToggle, timer.isRunning ? 'Pause' : 'Play', timer.isRunning ? <PauseIcon size={26} /> : <PlayIcon size={26} />)}
-          <button onClick={handleAdvance} className="rounded-full flex items-center justify-center gap-2.5 font-bold px-10 transition-transform active:scale-[0.98]"
-            style={{ height: 72, fontSize: 22, backgroundColor: color, color: '#0a0a14' }}>
-            {skipLabel} <NextIcon size={22} />
-          </button>
-        </>
-      ) : layout === 'reps' ? (
-        <>
-          {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
-          <button onClick={handleAdvance} className="rounded-full flex items-center justify-center gap-2.5 font-bold px-12 transition-transform active:scale-[0.98]"
-            style={{ height: 72, fontSize: 24, backgroundColor: color, color: '#0a0a14' }}>
-            Done <CheckIcon size={24} />
-          </button>
-          {roundBtn(72, handleToggle, timer.isRunning ? 'Pause' : 'Play', timer.isRunning ? <PauseIcon size={26} /> : <PlayIcon size={26} />)}
-        </>
-      ) : (
-        <>
-          {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
-          {roundBtn(96, handleToggle, timer.isRunning ? 'Pause' : 'Play', playIcon, true)}
-          {roundBtn(72, handleNext, 'Next', <NextIcon />)}
-        </>
-      )}
+      {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
+      {roundBtn(96, handleToggle, timer.isRunning ? 'Pause' : 'Play', playIcon, true)}
+      {roundBtn(72, onNext, 'Next', <NextIcon />)}
     </div>
   )
 
   const desktop = (
     <div className="relative flex flex-col h-full">
-      {/* Progress fill sweeps left to right during timed work */}
-      {layout === 'time' && (
-        <div className="absolute inset-y-0 left-0 pointer-events-none" style={{ width: `${progress * 100}%`, backgroundColor: tint(color, 22), transition: 'width 1s linear' }} />
-      )}
+      {/* Progress fill sweeps left to right with the current phase */}
+      <div className="absolute inset-y-0 left-0 pointer-events-none" style={{ width: `${progress * 100}%`, backgroundColor: tint(color, fillPct), transition: 'width 1s linear' }} />
       <div className="relative z-10 flex flex-col h-full px-8 pt-6 pb-7">
         <div className="flex items-center gap-4">
           {roundBtn(48, () => setShowQuitConfirm(true), 'Close workout', <CloseIcon size={20} />)}
