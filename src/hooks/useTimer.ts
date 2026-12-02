@@ -111,6 +111,9 @@ export function useTimer(workout: Workout) {
     isComplete: false,
   })
 
+  // Seconds added to the current segment with +15 s; tied to its index so it resets on its own
+  const [extra, setExtra] = useState<{ idx: number; sec: number }>({ idx: -1, sec: 0 })
+
   const stateRef = useRef(state)
   stateRef.current = state
   const segmentsRef = useRef(segments)
@@ -320,6 +323,18 @@ export function useTimer(workout: Workout) {
     setState((s) => ({ ...s, segmentIndex: targetIdx, timeRemaining: dur }))
   }, [clearBeeps, scheduleBeeps])
 
+  // "+15 s" during a rest: push the segment end out and re-arm the countdown
+  const addTime = useCallback((sec: number) => {
+    const s = stateRef.current
+    if (s.isComplete) return
+    if (s.isRunning) {
+      endAtRef.current += sec * 1000
+      scheduleBeeps(endAtRef.current)
+    }
+    setExtra((e) => ({ idx: s.segmentIndex, sec: (e.idx === s.segmentIndex ? e.sec : 0) + sec }))
+    setState((prev) => ({ ...prev, timeRemaining: prev.timeRemaining + sec }))
+  }, [scheduleBeeps])
+
   // Jump past the whole warm-up block to Get ready (or the first superset)
   const skipWarmup = useCallback(() => {
     const segs = segmentsRef.current
@@ -363,7 +378,7 @@ export function useTimer(workout: Workout) {
   }, [clearBeeps, scheduleBeeps])
 
   const currentSegment = segments[state.segmentIndex]
-  const totalDuration = currentSegment?.duration ?? 1
+  const totalDuration = (currentSegment?.duration ?? 1) + (extra.idx === state.segmentIndex ? extra.sec : 0)
   const progress = 1 - state.timeRemaining / totalDuration
 
   const effectiveGroupRounds =
@@ -397,5 +412,6 @@ export function useTimer(workout: Workout) {
     skipToNext,
     skipToNextBreak,
     skipWarmup,
+    addTime,
   }
 }
