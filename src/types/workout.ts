@@ -20,7 +20,10 @@ export interface CompletedSession {
   date: number        // timestamp ms
   durationSeconds: number
   rounds?: number
+  feeling?: Feeling // asked on the completion screen; absent in older sessions
 }
+
+export type Feeling = 'easy' | 'right' | 'hard'
 
 export interface ExerciseGroup {
   id: string

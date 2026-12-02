@@ -137,7 +137,8 @@ interface WorkoutStore {
   addWorkout: (workout: Workout) => void
   updateWorkout: (id: string, updates: Partial<Workout>) => void
   deleteWorkout: (id: string) => void
-  recordSession: (session: Omit<CompletedSession, 'id'>) => void
+  recordSession: (session: Omit<CompletedSession, 'id'> & { id?: string }) => void
+  updateSession: (id: string, updates: Partial<CompletedSession>) => void
   clearHistory: () => void
   setSessions: (sessions: CompletedSession[]) => void
   setSoundEnabled: (v: boolean) => void
@@ -190,8 +191,10 @@ export const useWorkoutStore = create<WorkoutStore>()(
         })),
       recordSession: (session) =>
         set((state) => ({
-          sessions: [{ ...session, id: crypto.randomUUID() }, ...state.sessions].slice(0, 100),
+          sessions: [{ ...session, id: session.id ?? crypto.randomUUID() }, ...state.sessions].slice(0, 100),
         })),
+      updateSession: (id, updates) =>
+        set((state) => ({ sessions: state.sessions.map((s) => (s.id === id ? { ...s, ...updates } : s)) })),
       clearHistory: () => set({ sessions: [] }),
       setSessions: (sessions) => set({ sessions }),
       setSoundEnabled: (v) => set({ soundEnabled: v }),
