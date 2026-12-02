@@ -19,6 +19,7 @@ import { ReminderBanner } from '@/components/reminders/ReminderBanner'
 import { useActiveReminders } from '@/hooks/useActiveReminders'
 import { pushPage } from '@/lib/nav'
 import { WeekCard, StreakPill } from '@/components/home/WeekCard'
+import { Dashboard, HistoryView } from '@/components/home/Dashboard'
 import { computeWeeklyStreak, dayStart, DAY_KEYS } from '@/lib/week'
 
 const TYPE_COLOR: Record<string, string> = {
@@ -147,6 +148,8 @@ export default function HomePage() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Desktop (≥1024px) top-level view; smaller screens always show the list
+  const [tab, setTab] = useState<'dashboard' | 'workouts' | 'history'>('dashboard')
   const [importMsg, setImportMsg] = useState<string | null>(null)
   const importInputRef = useRef<HTMLInputElement>(null)
 
@@ -273,15 +276,15 @@ export default function HomePage() {
           onChange={handleImport}
         />
 
-        <div className="flex items-end justify-between mb-5">
-          <div>
+        <div className="flex items-end justify-between gap-2 mb-5">
+          <div className="lg:hidden">
             <p className="text-white/60 text-xs font-semibold tracking-widest uppercase mb-1">
               {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
             </p>
             <h1 className="text-white text-3xl font-bold tracking-tight">Workouts</h1>
           </div>
-          <div className="flex items-center gap-2">
-            <StreakPill weeks={streak} />
+          <div className="flex items-center gap-2 ml-auto">
+            <StreakPill weeks={streak} size="sm" />
             {/* New — desktop only (mobile uses FAB) */}
             <button
               onClick={() => setShowPicker(true)}
@@ -563,8 +566,65 @@ export default function HomePage() {
     </div>
   )
 
+  const todayPlanned = (() => {
+    const id = schedule[todayKey]
+    return id && id !== '__rest__' ? workouts.find((w) => w.id === id) : undefined
+  })()
+  const openFromDashboard = (id: string) => { setSelectedId(id); setTab('workouts') }
+
+  const desktopHeader = (
+    <header className="hidden lg:flex items-end justify-between gap-6 px-10 pb-6 shrink-0" style={{ paddingTop: 32 }}>
+      <div>
+        <p className="text-white/70 text-xs font-semibold tracking-widest uppercase mb-1">
+          {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+        </p>
+        <h1 className="text-white text-4xl font-black tracking-tight">Workouts</h1>
+      </div>
+      <div className="flex items-center gap-3">
+        <div role="tablist" aria-label="View" className="flex p-1 rounded-full" style={{ backgroundColor: '#1b1b25' }}>
+          {(['dashboard', 'workouts', 'history'] as const).map((t) => (
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+              className="px-5 rounded-full text-[15px] font-semibold capitalize transition-colors"
+              style={{ minHeight: 44, backgroundColor: tab === t ? 'rgba(255,255,255,0.12)' : 'transparent', color: tab === t ? '#fff' : 'rgba(255,255,255,0.7)' }}>
+              {t}
+            </button>
+          ))}
+        </div>
+        {todayPlanned && (
+          <button onClick={() => pushPage(router, `/timer/${todayPlanned.id}`)}
+            className="flex items-center gap-2.5 px-6 rounded-full font-bold text-[15px] transition-transform active:scale-[0.98] max-w-[360px]"
+            style={{ minHeight: 48, backgroundColor: todayPlanned.accentColor ?? '#f0407a', color: accentText(todayPlanned.accentColor ?? '#f0407a') }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="shrink-0"><path d="M7 4.5l13 7.5-13 7.5v-15z" /></svg>
+            <span className="truncate">Start today · {todayPlanned.name}</span>
+          </button>
+        )}
+        <button onClick={() => setShowOverflow(true)} aria-label="More options"
+          className="w-12 h-12 flex items-center justify-center rounded-full text-white/75 hover:text-white transition-colors" style={{ backgroundColor: '#1b1b25' }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+        </button>
+      </div>
+    </header>
+  )
+
   return (
-    <div className="flex h-[100dvh] overflow-hidden" style={{ backgroundColor: '#12121a' }}>
+    <div className="flex flex-col h-[100dvh] overflow-hidden" style={{ backgroundColor: '#12121a' }}>
+      {desktopHeader}
+      <div className="flex-1 min-h-0 flex">
+      {tab === 'dashboard' && (
+        <div className="hidden lg:block flex-1 overflow-y-auto px-10">
+          <div className="max-w-[1440px] mx-auto">
+            <Dashboard sessions={sessions} schedule={schedule} workouts={workouts} now={now} onOpenWorkout={openFromDashboard} />
+          </div>
+        </div>
+      )}
+      {tab === 'history' && (
+        <div className="hidden lg:block flex-1 overflow-y-auto px-10 pb-10">
+          <div className="max-w-[1100px] mx-auto">
+            <HistoryView sessions={sessions} workouts={workouts} onClear={clearHistory} />
+          </div>
+        </div>
+      )}
+      <div className={`flex flex-1 min-w-0 h-full ${tab !== 'workouts' ? 'lg:hidden' : ''}`}>
 
       {/* Sidebar — full width on mobile, 360px on desktop */}
       <div
@@ -613,6 +673,9 @@ export default function HomePage() {
             </button>
           </div>
         )}
+      </div>
+
+      </div>
       </div>
 
       {/* Delete confirm sheet */}
