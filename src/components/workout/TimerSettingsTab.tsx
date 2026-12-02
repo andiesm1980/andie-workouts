@@ -36,19 +36,18 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
       {/* Colour */}
       <div className="flex items-center justify-between py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
         <span className="text-white text-base">Colour</span>
-        <div className="flex gap-2.5">
+        <div className="flex gap-2">
           {ACCENT_COLORS.map((c) => (
             <button
               key={c}
               onClick={() => onChange({ accentColor: c })}
               className="rounded-full transition-all active:scale-90"
               style={{
-                width: 22, height: 22,
+                width: 36, height: 36,
                 backgroundColor: c,
                 outline: activeAccent === c ? '2.5px solid rgba(255,255,255,0.9)' : '2.5px solid transparent',
                 outlineOffset: 2,
-                opacity: activeAccent === c ? 1 : 0.55,
-                transform: activeAccent === c ? 'scale(1.15)' : 'scale(1)',
+                opacity: activeAccent === c ? 1 : 0.6,
               }}
               aria-label={`Accent colour ${c}`}
             />
@@ -108,20 +107,17 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
                 setSetsEnabled(next)
                 if (!next) onChange({ rounds: 1, cycleBreak: 0 })
               }}
-              className="flex items-center justify-center rounded-full transition-colors shrink-0"
-              style={{
-                width: 24,
-                height: 24,
-                border: '1.5px solid rgba(255,255,255,0.3)',
-                backgroundColor: 'transparent',
-              }}
-              aria-label="Toggle sets"
+              className="flex items-center justify-center shrink-0 -m-2.5 w-11 h-11"
+              aria-label={setsEnabled ? 'Turn off sets' : 'Turn on sets'}
+              aria-pressed={setsEnabled}
             >
-              {setsEnabled && (
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              )}
+              <span className="flex items-center justify-center rounded-full" style={{ width: 24, height: 24, border: '1.5px solid rgba(255,255,255,0.45)' }}>
+                {setsEnabled && (
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2.5" strokeLinecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                )}
+              </span>
             </button>
             <span className="text-white text-base">{isRun ? 'Repeats' : 'Sets'}</span>
           </div>
@@ -186,7 +182,7 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
       <Row label={
         <span>
           Auto-start
-          <span className="block text-xs font-normal mt-0.5" style={{ color: 'rgba(255,255,255,0.3)' }}>
+          <span className="block text-xs font-normal mt-0.5" style={{ color: 'rgba(255,255,255,0.6)' }}>
             Begin immediately when opened
           </span>
         </span>

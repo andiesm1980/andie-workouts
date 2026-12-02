@@ -22,7 +22,7 @@ export function TypePickerSheet({ isOpen, onClose, onCreate }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="w-10 h-1 rounded-full mx-auto mb-6" style={{ backgroundColor: 'rgba(255,255,255,0.15)' }} />
-        <p className="text-white/40 text-xs font-semibold tracking-widest uppercase mb-4">Workout type</p>
+        <p className="text-white/60 text-xs font-semibold tracking-widest uppercase mb-4">Workout type</p>
         <div className="flex flex-col gap-3 max-w-lg mx-auto">
           <button
             onClick={() => onCreate('hiit')}
@@ -36,7 +36,7 @@ export function TypePickerSheet({ isOpen, onClose, onCreate }: Props) {
             </div>
             <div>
               <p className="text-white font-semibold text-sm">HIIT</p>
-              <p className="text-white/35 text-xs mt-0.5">High-intensity intervals with timed work and rest</p>
+              <p className="text-white/60 text-xs mt-0.5">High-intensity intervals with timed work and rest</p>
             </div>
           </button>
           <button
@@ -52,7 +52,7 @@ export function TypePickerSheet({ isOpen, onClose, onCreate }: Props) {
             </div>
             <div>
               <p className="text-white font-semibold text-sm">Circuit</p>
-              <p className="text-white/35 text-xs mt-0.5">Named exercises performed in sequence</p>
+              <p className="text-white/60 text-xs mt-0.5">Named exercises performed in sequence</p>
             </div>
           </button>
           <button
@@ -68,7 +68,7 @@ export function TypePickerSheet({ isOpen, onClose, onCreate }: Props) {
             </div>
             <div>
               <p className="text-white font-semibold text-sm">Run / Walk</p>
-              <p className="text-white/35 text-xs mt-0.5">Walk warm-up, run intervals, jog cool-down</p>
+              <p className="text-white/60 text-xs mt-0.5">Walk warm-up, run intervals, jog cool-down</p>
             </div>
           </button>
         </div>

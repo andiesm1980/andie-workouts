@@ -107,7 +107,7 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
         {draft ? (
           <>
             <div className="flex items-center justify-between mb-4 shrink-0">
-              <button onClick={() => setDraft(null)} className="text-white/40 hover:text-white/70 text-sm transition-colors">Cancel</button>
+              <button onClick={() => setDraft(null)} className="text-white/60 hover:text-white/70 text-sm transition-colors">Cancel</button>
               <p className="text-white/50 text-xs font-semibold tracking-widest uppercase">{draft.id ? 'Edit reminder' : 'New reminder'}</p>
               <button
                 onClick={save}
@@ -124,7 +124,7 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                 placeholder="Title"
-                className="w-full px-4 py-3 rounded-2xl text-base text-white placeholder-white/25 focus:outline-none"
+                className="w-full px-4 py-3 rounded-2xl text-base text-white placeholder-white/45 focus:outline-none"
                 style={inputStyle}
               />
               <textarea
@@ -132,7 +132,7 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
                 onChange={(e) => setDraft({ ...draft, message: e.target.value })}
                 placeholder="Message"
                 rows={3}
-                className="w-full px-4 py-3 rounded-2xl text-sm text-white/80 placeholder-white/25 focus:outline-none resize-none leading-relaxed"
+                className="w-full px-4 py-3 rounded-2xl text-sm text-white/80 placeholder-white/45 focus:outline-none resize-none leading-relaxed"
                 style={inputStyle}
               />
 
@@ -155,7 +155,7 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
                     className="flex-1 py-1.5 rounded-lg text-xs font-semibold tracking-widest uppercase transition-all"
                     style={{
                       backgroundColor: draft.repeats === repeats ? ACCENT : 'transparent',
-                      color: draft.repeats === repeats ? '#111111' : 'rgba(255,255,255,0.35)',
+                      color: draft.repeats === repeats ? '#111111' : 'rgba(255,255,255,0.7)',
                     }}
                   >
                     {repeats ? 'Repeat' : 'Once'}
@@ -165,7 +165,7 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
 
               {draft.repeats && (
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-white text-base">Every <span className="text-white/40 text-sm">(weeks)</span></span>
+                  <span className="text-white text-base">Every <span className="text-white/60 text-sm">(weeks)</span></span>
                   <StepInput
                     value={draft.repeatWeeks}
                     onChange={(v) => setDraft({ ...draft, repeatWeeks: v })}
@@ -174,8 +174,8 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
                 </div>
               )}
 
-              <p className="text-white/40 text-xs font-semibold tracking-widest uppercase mt-3">Show in workouts</p>
-              {workouts.length === 0 && <p className="text-white/25 text-sm">No workouts yet</p>}
+              <p className="text-white/60 text-xs font-semibold tracking-widest uppercase mt-3">Show in workouts</p>
+              {workouts.length === 0 && <p className="text-white/60 text-sm">No workouts yet</p>}
               <div className="flex flex-col">
                 {workouts.map((w) => {
                   const checked = draft.workoutIds.includes(w.id)
@@ -223,7 +223,7 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
             <p className="text-white/50 text-xs font-semibold tracking-widest uppercase mb-3 px-1 shrink-0">Reminders</p>
             <div className="overflow-y-auto flex-1 flex flex-col gap-2">
               {sorted.length === 0 && (
-                <p className="text-white/25 text-sm py-6 text-center">No reminders yet</p>
+                <p className="text-white/60 text-sm py-6 text-center">No reminders yet</p>
               )}
               {sorted.map((r) => {
                 const active = activeIds.has(r.id)
@@ -242,10 +242,10 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-white/85 text-sm font-semibold truncate">{r.title}</p>
                       {active && (
-                        <span className="text-[11px] font-semibold px-1.5 py-px rounded shrink-0" style={{ backgroundColor: ACCENT + '22', color: ACCENT }}>Now</span>
+                        <span className="text-xs font-semibold px-1.5 py-px rounded shrink-0" style={{ backgroundColor: ACCENT + '22', color: ACCENT }}>Now</span>
                       )}
                     </div>
-                    <p className="text-white/35 text-xs mt-0.5">
+                    <p className="text-white/60 text-xs mt-0.5">
                       {r.completed ? 'Done' : formatReminderDate(reminderShowsAt(r))}
                       {r.repeatWeeks ? ` · every ${r.repeatWeeks} week${r.repeatWeeks !== 1 ? 's' : ''}` : ''}
                     </p>
@@ -254,7 +254,7 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
                         {linked.map((w) => {
                           const accent = w.accentColor ?? '#f0407a'
                           return (
-                            <span key={w.id} className="text-[11px] font-medium px-1.5 py-px rounded truncate max-w-full" style={{ backgroundColor: accent + '18', color: accent }}>
+                            <span key={w.id} className="text-xs font-medium px-1.5 py-px rounded truncate max-w-full" style={{ backgroundColor: accent + '18', color: accent }}>
                               {w.name}
                             </span>
                           )
@@ -272,7 +272,7 @@ export function RemindersSheet({ isOpen, onClose }: Props) {
             >
               New reminder
             </button>
-            <button onClick={close} className="w-full py-3 text-sm shrink-0 transition-colors" style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <button onClick={close} className="w-full py-3 text-sm shrink-0 transition-colors" style={{ color: 'rgba(255,255,255,0.6)' }}>
               Done
             </button>
           </>

@@ -20,7 +20,7 @@ function ShareContent() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[100dvh] px-6 text-center" style={{ backgroundColor: '#0c0c0f' }}>
         <p className="text-white/50 text-base mb-2">Invalid or expired link</p>
-        <button onClick={() => goHome(router)} className="text-white/30 text-sm mt-4 hover:text-white/50 transition-colors">
+        <button onClick={() => goHome(router)} className="text-white/60 text-sm mt-4 hover:text-white/85 transition-colors">
           Go home
         </button>
       </div>
@@ -49,7 +49,7 @@ function ShareContent() {
         </div>
 
         <h1 className="text-white text-2xl font-semibold text-center mb-2">{workout.name}</h1>
-        <p className="text-white/30 text-sm mb-8">{workout.type === 'hiit' ? 'HIIT' : workout.type === 'run' ? 'Run' : 'Circuit'} · {formatDuration(total)}</p>
+        <p className="text-white/60 text-sm mb-8">{workout.type === 'hiit' ? 'HIIT' : workout.type === 'run' ? 'Run' : 'Circuit'} · {formatDuration(total)}</p>
 
         {/* Details */}
         <div className="w-full max-w-sm rounded-2xl p-5 mb-8" style={{ backgroundColor: '#13131a' }}>
@@ -62,7 +62,7 @@ function ShareContent() {
               ...(workout.cycleBreak > 0 ? [{ label: 'Break', value: `${workout.cycleBreak}s` }] : []),
             ].map(({ label, value }) => (
               <div key={label}>
-                <p className="text-white/30 text-xs mb-0.5">{label}</p>
+                <p className="text-white/60 text-xs mb-0.5">{label}</p>
                 <p className="text-white font-semibold">{value}</p>
               </div>
             ))}
@@ -100,7 +100,7 @@ function ShareContent() {
 
         <button
           onClick={() => goHome(router)}
-          className="mt-4 text-white/25 text-sm hover:text-white/45 transition-colors"
+          className="mt-4 text-white/60 text-sm hover:text-white/45 transition-colors"
         >
           My workouts
         </button>
@@ -113,7 +113,7 @@ export default function SharePage() {
   return (
     <Suspense fallback={
       <div className="flex items-center justify-center min-h-[100dvh]" style={{ backgroundColor: '#0c0c0f' }}>
-        <p className="text-white/30 text-sm">Loading…</p>
+        <p className="text-white/60 text-sm">Loading…</p>
       </div>
     }>
       <ShareContent />

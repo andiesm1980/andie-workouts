@@ -299,7 +299,7 @@ export default function HomePage() {
             {/* ⋯ overflow */}
             <button
               onClick={() => setShowOverflow(true)}
-              className="w-9 h-9 flex items-center justify-center rounded-xl transition-all active:scale-95 text-white/35 hover:text-white/60"
+              className="w-11 h-11 -mr-2 flex items-center justify-center rounded-xl transition-all active:scale-95 text-white/75 hover:text-white"
               aria-label="More options"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -326,7 +326,7 @@ export default function HomePage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search workouts…"
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm text-white placeholder-white/25 focus:outline-none focus:ring-1"
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm text-white placeholder-white/45 focus:outline-none focus:ring-1"
               style={{
                 backgroundColor: 'rgba(255,255,255,0.05)',
                 border: '1px solid rgba(255,255,255,0.07)',
@@ -361,20 +361,20 @@ export default function HomePage() {
         <div className="mx-6 mb-3 rounded-2xl px-4 py-3" style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}>
           <div className="flex items-start justify-between gap-2 mb-2">
             <p className="text-white/80 text-sm font-medium leading-snug">Time to back up your workouts</p>
-            <button onClick={() => setReminderSnoozedAt(Date.now())} className="text-white/25 hover:text-white/50 shrink-0 mt-0.5">
+            <button onClick={() => setReminderSnoozedAt(Date.now())} aria-label="Dismiss backup reminder" className="w-11 h-11 -mr-3 -mt-3 flex items-center justify-center text-white/60 hover:text-white/85 shrink-0">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                 <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
               </svg>
             </button>
           </div>
-          <p className="text-white/35 text-xs mb-3">
+          <p className="text-white/60 text-xs mb-3">
             {lastBackupAt > 0
               ? `Last backup ${Math.floor((Date.now() - lastBackupAt) / 86_400_000)} days ago`
               : 'You haven\'t backed up yet'}
           </p>
           <button
             onClick={() => { exportWorkouts(workouts); setLastBackupAt(Date.now()) }}
-            className="w-full py-2 rounded-xl text-sm font-semibold transition-all active:scale-95"
+            className="w-full min-h-11 rounded-xl text-sm font-semibold transition-all active:scale-95"
             style={{ backgroundColor: '#f0407a', color: '#fff' }}
           >
             Back up now
@@ -406,7 +406,7 @@ export default function HomePage() {
               </svg>
             </div>
             <p className="text-white/60 text-base font-semibold mb-2">No workouts yet</p>
-            <p className="text-white/25 text-sm mb-8 max-w-[200px] leading-relaxed">Create your first workout to get started</p>
+            <p className="text-white/60 text-sm mb-8 max-w-[200px] leading-relaxed">Create your first workout to get started</p>
             <button
               onClick={() => setShowPicker(true)}
               className="px-8 py-3.5 rounded-2xl font-semibold text-sm transition-all active:scale-95"
@@ -416,7 +416,7 @@ export default function HomePage() {
             </button>
           </div>
         ) : filtered.length === 0 ? (
-          <p className="text-white/30 text-sm py-10 text-center">No workouts match "{query}"</p>
+          <p className="text-white/60 text-sm py-10 text-center">No workouts match "{query}"</p>
         ) : (
           <>
             {(() => {
@@ -499,15 +499,16 @@ export default function HomePage() {
         {sessions.length > 0 && (
           <div className="mt-10">
             <button
-              className="flex items-center justify-between w-full mb-3"
+              className="flex items-center justify-between w-full min-h-11 mb-1"
               onClick={() => setShowHistory((v) => !v)}
+              aria-expanded={showHistory}
             >
-              <span className="text-white/35 text-xs font-semibold tracking-widest uppercase">History</span>
+              <span className="text-white/60 text-xs font-semibold tracking-widest uppercase">History</span>
               <div className="flex items-center gap-2">
                 {weekSessions.length > 0 && (
-                  <span className="text-white/25 text-xs">{weekSessions.length} this week · {fmtDuration(weekTotalTime)}</span>
+                  <span className="text-white/60 text-xs">{weekSessions.length} this week · {fmtDuration(weekTotalTime)}</span>
                 )}
-                <span className="text-white/30 text-xs">{showHistory ? '▲' : '▼'}</span>
+                <span className="text-white/60 text-xs">{showHistory ? '▲' : '▼'}</span>
               </div>
             </button>
             {showHistory && (
@@ -515,11 +516,11 @@ export default function HomePage() {
                 {weekSessions.length > 0 && (
                   <div className="flex gap-2 mb-2">
                     <div className="flex-1 rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}>
-                      <p className="text-white/25 text-[10px] font-semibold uppercase tracking-wide">This week</p>
+                      <p className="text-white/60 text-xs font-semibold uppercase tracking-wide">This week</p>
                       <p className="text-white/70 text-sm font-semibold mt-0.5">{weekSessions.length} session{weekSessions.length !== 1 ? 's' : ''}</p>
                     </div>
                     <div className="flex-1 rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}>
-                      <p className="text-white/25 text-[10px] font-semibold uppercase tracking-wide">Total time</p>
+                      <p className="text-white/60 text-xs font-semibold uppercase tracking-wide">Total time</p>
                       <p className="text-white/70 text-sm font-semibold mt-0.5">{fmtDuration(weekTotalTime)}</p>
                     </div>
                   </div>
@@ -539,22 +540,22 @@ export default function HomePage() {
                       />
                       <div className="flex-1 min-w-0">
                         <p className="text-white/70 text-sm font-medium truncate">{s.workoutName}</p>
-                        <p className="text-white/25 text-xs mt-0.5">{relativeDate(s.date)}</p>
+                        <p className="text-white/60 text-xs mt-0.5">{relativeDate(s.date)}</p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {isPR && (
-                          <span className="text-[10px] font-bold px-1.5 py-px rounded" style={{ backgroundColor: 'rgba(251,191,36,0.18)', color: '#fbbf24' }}>PR</span>
+                          <span className="text-xs font-bold px-1.5 py-px rounded" style={{ backgroundColor: 'rgba(251,191,36,0.18)', color: '#fbbf24' }}>PR</span>
                         )}
-                        <span className="text-white/30 text-sm tabular-nums">{fmtDuration(s.durationSeconds)}</span>
-                        {s.rounds && <span className="text-white/20 text-xs">·</span>}
-                        {s.rounds && <span className="text-white/30 text-xs">{s.rounds}r</span>}
+                        <span className="text-white/60 text-sm tabular-nums">{fmtDuration(s.durationSeconds)}</span>
+                        {s.rounds && <span className="text-white/60 text-xs">·</span>}
+                        {s.rounds && <span className="text-white/60 text-xs">{s.rounds}r</span>}
                       </div>
                     </div>
                   )
                 })}
                 <button
                   onClick={() => { if (window.confirm('Clear all history?')) clearHistory() }}
-                  className="mt-2 text-white/20 text-xs hover:text-white/40 transition-colors"
+                  className="mt-2 text-white/60 text-xs hover:text-white/85 transition-colors"
                 >
                   Clear history
                 </button>
@@ -661,7 +662,7 @@ export default function HomePage() {
 
             <div className="text-center">
               <p className="text-white/70 text-base font-medium mb-1">No workout selected</p>
-              <p className="text-white/30 text-sm">Pick one from the list or create a new one</p>
+              <p className="text-white/60 text-sm">Pick one from the list or create a new one</p>
             </div>
 
             <button
@@ -692,7 +693,7 @@ export default function HomePage() {
           >
             <div className="w-10 h-1 rounded-full mx-auto mb-5" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
             <p className="text-white text-lg font-semibold text-center mb-1">Delete workout?</p>
-            <p className="text-white/35 text-sm text-center mb-6">This cannot be undone.</p>
+            <p className="text-white/60 text-sm text-center mb-6">This cannot be undone.</p>
             <button
               onClick={() => { deleteWorkout(deletingId); setDeletingId(null) }}
               className="w-full py-4 rounded-2xl font-semibold text-sm mb-3 transition-all active:scale-98"
@@ -703,7 +704,7 @@ export default function HomePage() {
             <button
               onClick={() => setDeletingId(null)}
               className="w-full py-3 text-sm transition-colors"
-              style={{ color: 'rgba(255,255,255,0.35)' }}
+              style={{ color: 'rgba(255,255,255,0.6)' }}
             >
               Cancel
             </button>

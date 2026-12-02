@@ -64,7 +64,7 @@ export function WarmupBlockSection({ workout, onChange }: Props) {
         style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}>
         Empty block
       </button>
-      <button onClick={() => setPicking(false)} className="py-2 text-xs text-white/30 hover:text-white/55 transition-colors">Cancel</button>
+      <button onClick={() => setPicking(false)} className="py-2 text-xs text-white/60 hover:text-white/85 transition-colors">Cancel</button>
     </div>
   )
 
@@ -97,24 +97,23 @@ export function WarmupBlockSection({ workout, onChange }: Props) {
         <FlameIcon />
         <span className="text-xs font-semibold tracking-widest uppercase whitespace-nowrap shrink-0" style={{ color: WARMUP_COLOR }}>Warm-up</span>
         {linked && (
-          <span className="text-[11px] px-1.5 py-px rounded truncate min-w-0" style={{ backgroundColor: WARMUP_COLOR + '1c', color: WARMUP_COLOR + 'd0' }}>{linked.name}</span>
+          <span className="text-xs px-1.5 py-px rounded truncate min-w-0" style={{ backgroundColor: WARMUP_COLOR + '1c', color: WARMUP_COLOR + 'd0' }}>{linked.name}</span>
         )}
         <span className="flex-1" />
-        {total > 0 && <span className="text-xs tabular-nums text-white/30 shrink-0">{formatClock(total)}</span>}
+        {total > 0 && <span className="text-xs tabular-nums text-white/60 shrink-0">{formatClock(total)}</span>}
         <button
           onClick={() => setEditingRounds((v) => !v)}
-          className="shrink-0 px-2 py-1 rounded-lg text-xs tabular-nums transition-colors"
-          style={{ backgroundColor: WARMUP_COLOR + '1f', color: WARMUP_COLOR }}
-          aria-label="Rounds"
+          className="shrink-0 min-h-11 min-w-11 -my-2 flex items-center justify-center"
+          aria-label={`Warm-up rounds: ${block.rounds}. Tap to change`}
         >
-          {block.rounds}×
+          <span className="px-2 py-1 rounded-lg text-xs tabular-nums" style={{ backgroundColor: WARMUP_COLOR + '1f', color: WARMUP_COLOR }}>{block.rounds}×</span>
         </button>
         <button onClick={() => { setShowActions((v) => !v); setPicking(false); setTemplateName(null) }}
-          className="p-1 shrink-0 text-white/35 hover:text-white/60 transition-colors" aria-label="Warm-up options">
+          className="text-white/60 hover:text-white/85 transition-colors w-11 h-11 -mx-1.5 -my-2 flex items-center justify-center shrink-0" aria-label="Warm-up options">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
         </button>
         <button onClick={() => onChange({ warmupBlock: undefined })}
-          className="text-white/15 hover:text-red-400/60 transition-colors p-1 -mr-1" aria-label="Delete warm-up block">
+          className="text-white/60 hover:text-red-400 transition-colors w-11 h-11 -mx-1.5 -my-2 flex items-center justify-center shrink-0" aria-label="Delete warm-up block">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
           </svg>
@@ -123,7 +122,7 @@ export function WarmupBlockSection({ workout, onChange }: Props) {
 
       {editingRounds && (
         <div className="flex items-center gap-3 py-2 pl-1">
-          <span className="text-white/30 text-xs">Rounds:</span>
+          <span className="text-white/60 text-xs">Rounds:</span>
           <input
             type="number" min={1} max={10} step={1} autoFocus
             defaultValue={block.rounds}
@@ -138,7 +137,7 @@ export function WarmupBlockSection({ workout, onChange }: Props) {
               if (e.key === 'Escape') setEditingRounds(false)
             }}
           />
-          <span className="text-white/25 text-xs">An exercise with fewer sets skips the later rounds</span>
+          <span className="text-white/60 text-xs">An exercise with fewer sets skips the later rounds</span>
         </div>
       )}
 
@@ -152,7 +151,7 @@ export function WarmupBlockSection({ workout, onChange }: Props) {
                 onKeyDown={(e) => { if (e.key === 'Enter') saveAsTemplate(); if (e.key === 'Escape') setTemplateName(null) }}
                 placeholder="Template name"
                 autoFocus
-                className="flex-1 min-w-0 px-3 py-2 rounded-xl text-sm text-white placeholder-white/25 focus:outline-none"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl text-sm text-white placeholder-white/45 focus:outline-none"
                 style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', caretColor: WARMUP_COLOR }}
               />
               <button onClick={saveAsTemplate} disabled={!templateName.trim()}

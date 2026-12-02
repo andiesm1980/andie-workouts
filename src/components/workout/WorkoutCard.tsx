@@ -103,7 +103,8 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
         >
           <button
             onClick={() => { closeSwipe(); onDelete() }}
-            className="flex flex-col items-center gap-1 px-2"
+            className="w-full h-full flex flex-col items-center justify-center gap-1"
+            aria-label={`Delete ${workout.name}`}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="3 6 5 6 21 6" />
@@ -111,7 +112,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
               <path d="M10 11v6M14 11v6" />
               <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
             </svg>
-            <span className="text-[11px] font-medium" style={{ color: '#f87171' }}>Delete</span>
+            <span className="text-xs font-medium" style={{ color: '#f87171' }}>Delete</span>
           </button>
         </div>
       )}
@@ -178,18 +179,18 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
 
               {/* Desktop-only detail text */}
               {workout.type === 'hiit' && (
-                <span className="hidden sm:inline text-white/25 text-xs truncate">
+                <span className="hidden sm:inline text-white/60 text-xs truncate">
                   {workout.rounds} rounds · {workout.workTime}s / {workout.restTime}s
                 </span>
               )}
               {workout.type !== 'hiit' && exCount !== null && exCount > 0 && (
-                <span className="hidden sm:inline text-white/25 text-xs truncate">
+                <span className="hidden sm:inline text-white/60 text-xs truncate">
                   {exCount} {countWord}{exCount !== 1 ? 's' : ''}
                 </span>
               )}
 
               {/* Mobile-only: exercises · duration in one muted string */}
-              <span className="sm:hidden text-white/25 text-xs truncate">
+              <span className="sm:hidden text-white/60 text-xs truncate">
                 {workout.type === 'hiit'
                   ? `${workout.rounds} rounds · ${workout.workTime}s / ${workout.restTime}s · ${formatDuration(total)}`
                   : exCount !== null && exCount > 0
@@ -208,10 +209,10 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
           </span>
 
           {/* Duration: desktop only */}
-          <span className="hidden sm:inline text-white/30 text-sm tabular-nums shrink-0 min-w-[44px] text-right">
+          <span className="hidden sm:inline text-white/60 text-sm tabular-nums shrink-0 min-w-[44px] text-right">
             {formatDuration(total)}
             {warmupTime > 0 && (
-              <span className="block text-[11px] leading-tight whitespace-nowrap" style={{ color: WARMUP_COLOR + 'b0' }}>
+              <span className="block text-xs leading-tight whitespace-nowrap" style={{ color: WARMUP_COLOR + 'b0' }}>
                 + {formatWarmup(warmupTime)}
               </span>
             )}

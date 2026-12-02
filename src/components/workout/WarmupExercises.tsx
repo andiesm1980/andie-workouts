@@ -42,7 +42,7 @@ export function WarmupExercises({ exercises, rounds, onChange }: Props) {
 
   return (
     <div>
-      {exercises.length === 0 && <p className="text-white/20 text-sm py-3 pl-1">No exercises yet</p>}
+      {exercises.length === 0 && <p className="text-white/60 text-sm py-3 pl-1">No exercises yet</p>}
 
       {exercises.map((ex, idx) => {
         const isOpen = openId === ex.id
@@ -53,9 +53,9 @@ export function WarmupExercises({ exercises, rounds, onChange }: Props) {
         return (
           <div key={ex.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
             <div className="flex items-center gap-3 py-3">
-              <button className="flex-1 min-w-0 text-left" onClick={() => setOpenId(isOpen ? null : ex.id)}>
-                <p className="text-white text-base truncate">{ex.name || <span className="text-white/30 italic">Unnamed</span>}</p>
-                <p className="text-xs mt-0.5 truncate tabular-nums" style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <button className="flex-1 min-w-0 min-h-11 text-left" onClick={() => setOpenId(isOpen ? null : ex.id)}>
+                <p className="text-white text-base truncate">{ex.name || <span className="text-white/60 italic">Unnamed</span>}</p>
+                <p className="text-xs mt-0.5 truncate tabular-nums" style={{ color: 'rgba(255,255,255,0.6)' }}>
                   {summary}{rest > 0 && idx < exercises.length - 1 ? ` · rest ${rest}s` : ''}
                 </p>
               </button>
@@ -64,7 +64,7 @@ export function WarmupExercises({ exercises, rounds, onChange }: Props) {
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg>
               )}
-              <button onClick={() => setOpenId(isOpen ? null : ex.id)} className="p-1 shrink-0 text-white/25 hover:text-white/50 transition-colors" aria-label={isOpen ? 'Close' : 'Edit exercise'}>
+              <button onClick={() => setOpenId(isOpen ? null : ex.id)} className="text-white/60 hover:text-white/85 transition-colors w-11 h-11 -mx-1.5 -my-2 flex items-center justify-center shrink-0" aria-label={isOpen ? 'Close' : 'Edit exercise'}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
                   style={{ transform: isOpen ? 'rotate(180deg)' : undefined, transition: 'transform 0.15s' }}>
                   <path d="M6 9l6 6 6-6" />
@@ -80,23 +80,23 @@ export function WarmupExercises({ exercises, rounds, onChange }: Props) {
                   autoFocus={!ex.name}
                   onBlur={(e) => update(ex.id, { name: e.target.value.trim() })}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                  className="w-full px-3 py-2.5 rounded-xl text-base text-white placeholder-white/25 focus:outline-none"
+                  className="w-full px-3 py-2.5 rounded-xl text-base text-white placeholder-white/45 focus:outline-none"
                   style={inputStyle}
                 />
                 <div className="grid grid-cols-2 gap-2.5">
                   <label className="flex flex-col gap-1">
-                    <span className="text-white/35 text-[11px] uppercase tracking-wide">Reps</span>
+                    <span className="text-white/60 text-xs uppercase tracking-wide">Reps</span>
                     <input
                       defaultValue={ex.reps ?? ''}
                       placeholder="e.g. 15 per side"
                       onBlur={(e) => update(ex.id, { reps: e.target.value.trim() || undefined })}
                       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                      className="w-full px-3 py-2 rounded-xl text-sm text-white placeholder-white/20 focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl text-sm text-white placeholder-white/45 focus:outline-none"
                       style={inputStyle}
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-white/35 text-[11px] uppercase tracking-wide">Sets (of {rounds})</span>
+                    <span className="text-white/60 text-xs uppercase tracking-wide">Sets (of {rounds})</span>
                     <input
                       type="number" inputMode="numeric" min={1} max={rounds}
                       defaultValue={sets}
@@ -110,7 +110,7 @@ export function WarmupExercises({ exercises, rounds, onChange }: Props) {
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-white/35 text-[11px] uppercase tracking-wide">Time per set (min)</span>
+                    <span className="text-white/60 text-xs uppercase tracking-wide">Time per set (min)</span>
                     <input
                       type="number" inputMode="decimal" min={0.25} max={30} step={0.25}
                       defaultValue={work / 60}
@@ -124,7 +124,7 @@ export function WarmupExercises({ exercises, rounds, onChange }: Props) {
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-white/35 text-[11px] uppercase tracking-wide">Rest after (sec)</span>
+                    <span className="text-white/60 text-xs uppercase tracking-wide">Rest after (sec)</span>
                     <input
                       type="number" inputMode="numeric" min={0} max={300} step={5}
                       defaultValue={rest}
@@ -143,12 +143,12 @@ export function WarmupExercises({ exercises, rounds, onChange }: Props) {
                   placeholder="Form cue (read aloud)"
                   onBlur={(e) => update(ex.id, { notes: e.target.value.trim() || undefined })}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                  className="w-full px-3 py-2 rounded-xl text-sm text-white/75 placeholder-white/20 focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl text-sm text-white/75 placeholder-white/45 focus:outline-none"
                   style={inputStyle}
                 />
                 <div className="flex items-center gap-4 pt-1">
-                  <button onClick={() => move(idx, -1)} disabled={idx === 0} className="text-xs text-white/40 hover:text-white/70 disabled:opacity-25 transition-colors">↑ Move up</button>
-                  <button onClick={() => move(idx, 1)} disabled={idx === exercises.length - 1} className="text-xs text-white/40 hover:text-white/70 disabled:opacity-25 transition-colors">↓ Move down</button>
+                  <button onClick={() => move(idx, -1)} disabled={idx === 0} className="text-xs text-white/60 hover:text-white/70 disabled:opacity-25 transition-colors">↑ Move up</button>
+                  <button onClick={() => move(idx, 1)} disabled={idx === exercises.length - 1} className="text-xs text-white/60 hover:text-white/70 disabled:opacity-25 transition-colors">↓ Move down</button>
                   <button onClick={() => remove(ex.id)} className="ml-auto text-xs text-red-400/60 hover:text-red-400 transition-colors">Remove</button>
                 </div>
               </div>
@@ -157,7 +157,7 @@ export function WarmupExercises({ exercises, rounds, onChange }: Props) {
         )
       })}
 
-      <button onClick={add} className="flex items-center gap-3 py-3 text-white/30 hover:text-white/55 transition-colors">
+      <button onClick={add} className="flex items-center gap-3 py-3 text-white/60 hover:text-white/85 transition-colors">
         <span className="text-lg font-light leading-none">+</span>
         <span className="text-sm">Add exercise</span>
       </button>

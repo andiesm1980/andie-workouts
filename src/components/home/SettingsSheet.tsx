@@ -29,7 +29,7 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
       >
         <div className="w-10 h-1 rounded-full mx-auto mb-5" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
 
-        <p className="text-white/40 text-xs font-semibold tracking-widest uppercase mb-3">GitHub sync</p>
+        <p className="text-white/60 text-xs font-semibold tracking-widest uppercase mb-3">GitHub sync</p>
         {drive.isConnected ? (
           <div className="rounded-2xl p-4 mb-6" style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}>
             <div className="flex items-start justify-between gap-3 mb-1">
@@ -40,9 +40,9 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
                     {drive.status === 'syncing' ? 'Syncing…' : drive.status === 'error' ? 'Sync error' : 'Connected'}
                   </span>
                 </div>
-                <p className="text-white/35 text-xs">{drive.repo}</p>
+                <p className="text-white/60 text-xs">{drive.repo}</p>
                 {drive.lastSynced && (
-                  <p className="text-white/25 text-xs mt-0.5">
+                  <p className="text-white/60 text-xs mt-0.5">
                     Last synced {drive.lastSynced.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </p>
                 )}
@@ -59,13 +59,13 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
                     }).catch(() => {})
                   }}
                   disabled={drive.status === 'syncing'}
-                  className="text-xs text-white/40 hover:text-white/70 transition-colors disabled:opacity-40"
+                  className="text-xs text-white/60 hover:text-white/70 transition-colors disabled:opacity-40"
                 >
                   Restore from GitHub
                 </button>
                 <button
                   onClick={drive.disconnect}
-                  className="text-xs text-white/25 hover:text-white/50 transition-colors"
+                  className="text-xs text-white/60 hover:text-white/85 transition-colors"
                 >
                   Disconnect
                 </button>
@@ -79,7 +79,7 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
                   setTimeout(() => setTokenCopied(false), 2000)
                 })
               }}
-              className="text-xs text-white/35 hover:text-white/60 transition-colors text-left mt-2"
+              className="text-xs text-white/60 hover:text-white/85 transition-colors text-left mt-2"
             >
               {tokenCopied ? '✓ Token copied!' : 'Copy GitHub token'}
             </button>
@@ -94,7 +94,7 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              className="w-full px-4 py-3 rounded-2xl text-sm text-white placeholder-white/25 focus:outline-none focus:ring-1 focus:ring-white/20"
+              className="w-full px-4 py-3 rounded-2xl text-sm text-white placeholder-white/45 focus:outline-none focus:ring-1 focus:ring-white/20"
               style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
             />
             <input
@@ -105,7 +105,7 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              className="w-full px-4 py-3 rounded-2xl text-sm text-white placeholder-white/25 focus:outline-none focus:ring-1 focus:ring-white/20"
+              className="w-full px-4 py-3 rounded-2xl text-sm text-white placeholder-white/45 focus:outline-none focus:ring-1 focus:ring-white/20"
               style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
             />
             {drive.error && <p className="text-xs px-1" style={{ color: '#f0407a' }}>{drive.error}</p>}
@@ -120,7 +120,7 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
           </div>
         )}
 
-        <p className="text-white/40 text-xs font-semibold tracking-widest uppercase mb-4">Backup reminder</p>
+        <p className="text-white/60 text-xs font-semibold tracking-widest uppercase mb-4">Backup reminder</p>
         <div className="flex flex-col gap-1 mb-6">
           {([
             { label: 'Every week', days: 7 },
@@ -144,7 +144,7 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
           ))}
         </div>
         {lastBackupAt > 0 && (
-          <p className="text-white/25 text-xs text-center mb-4">
+          <p className="text-white/60 text-xs text-center mb-4">
             Last backup: {new Date(lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
           </p>
         )}
@@ -175,7 +175,7 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
         >
           <span>
             <span className="block text-white text-sm font-medium">Timing diagnostics</span>
-            <span className="block text-white/30 text-xs mt-0.5">Show countdown beep timing on the timer</span>
+            <span className="block text-white/60 text-xs mt-0.5">Show countdown beep timing on the timer</span>
           </span>
           <span className="relative shrink-0" style={{ width: 44, height: 26 }}>
             <span className="absolute inset-0 rounded-full transition-colors duration-200"
@@ -188,7 +188,7 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
         <button
           onClick={onClose}
           className="w-full py-3 text-sm transition-colors"
-          style={{ color: 'rgba(255,255,255,0.35)' }}
+          style={{ color: 'rgba(255,255,255,0.6)' }}
         >
           Done
         </button>

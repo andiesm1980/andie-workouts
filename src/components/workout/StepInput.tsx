@@ -42,7 +42,7 @@ export function StepInput({ value, onChange, min = 0, max = 9999, step = 5, form
     >
       <button
         onPointerDown={() => onChange(Math.max(min, value - step))}
-        className="flex items-center justify-center text-white/50 hover:text-white active:text-white/30 transition-colors shrink-0"
+        className="flex items-center justify-center text-white/50 hover:text-white active:text-white/85 transition-colors shrink-0"
         style={{ width: 52, height: 52, fontSize: 22, fontWeight: 300 }}
         aria-label="Decrease"
       >
@@ -74,7 +74,7 @@ export function StepInput({ value, onChange, min = 0, max = 9999, step = 5, form
 
       <button
         onPointerDown={() => onChange(Math.min(max, value + step))}
-        className="flex items-center justify-center text-white/50 hover:text-white active:text-white/30 transition-colors shrink-0"
+        className="flex items-center justify-center text-white/50 hover:text-white active:text-white/85 transition-colors shrink-0"
         style={{ width: 52, height: 52, fontSize: 22, fontWeight: 300 }}
         aria-label="Increase"
       >

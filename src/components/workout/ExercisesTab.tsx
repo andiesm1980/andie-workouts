@@ -229,7 +229,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
       {workout.type === 'circuit' && <WarmupBlockSection workout={workout} onChange={onChange} />}
 
       {groups.length === 0 && (
-        <p className="text-white/25 text-sm py-8 text-center">No {isRun ? 'blocks' : 'supersets'} yet. Add one below.</p>
+        <p className="text-white/60 text-sm py-8 text-center">No {isRun ? 'blocks' : 'supersets'} yet. Add one below.</p>
       )}
 
       {groups.map((group, gIdx) => {
@@ -264,18 +264,20 @@ export function ExercisesTab({ workout, onChange }: Props) {
               </span>
               <button
                 onClick={() => { setEditingGroupRounds(group.id); setTimeout(() => groupRoundsInputRef.current?.focus(), 50) }}
-                className="shrink-0 px-2 py-1 rounded-lg text-xs tabular-nums transition-colors"
-                style={{
-                  backgroundColor: group.rounds !== undefined ? 'rgba(78,143,255,0.18)' : 'rgba(255,255,255,0.05)',
-                  color: group.rounds !== undefined ? '#4e8fff' : 'rgba(255,255,255,0.2)',
-                }}
+                className="shrink-0 min-h-11 min-w-11 -my-2 flex items-center justify-center"
+                aria-label={`${isRun ? 'Repeats' : 'Sets'}: ${group.rounds ?? workout.rounds}. Tap to change`}
               >
-                {group.rounds ?? workout.rounds}×
+                <span className="px-2 py-1 rounded-lg text-xs tabular-nums transition-colors" style={{
+                  backgroundColor: group.rounds !== undefined ? 'rgba(78,143,255,0.18)' : 'rgba(255,255,255,0.05)',
+                  color: group.rounds !== undefined ? '#4e8fff' : 'rgba(255,255,255,0.6)',
+                }}>
+                  {group.rounds ?? workout.rounds}×
+                </span>
               </button>
               {groups.length > 1 && (
                 <button
                   onClick={() => deleteGroup(group.id)}
-                  className="text-white/15 hover:text-red-400/60 transition-colors p-1 -mr-1"
+                  className="text-white/60 hover:text-red-400 transition-colors w-11 h-11 -mx-1.5 -my-2 flex items-center justify-center shrink-0"
                   aria-label={isRun ? 'Delete block' : 'Delete superset'}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -289,7 +291,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
 
             {editingGroupRounds === group.id && (
               <div className="flex items-center gap-3 py-2 pl-1 mb-1">
-                <span className="text-white/30 text-xs">{isRun ? 'Repeats:' : 'Sets:'}</span>
+                <span className="text-white/60 text-xs">{isRun ? 'Repeats:' : 'Sets:'}</span>
                 <input
                   ref={groupRoundsInputRef}
                   type="number"
@@ -306,11 +308,11 @@ export function ExercisesTab({ workout, onChange }: Props) {
                     if (e.key === 'Escape') setEditingGroupRounds(null)
                   }}
                 />
-                <span className="text-white/30 text-xs">{isRun ? 'times' : 'sets'}</span>
+                <span className="text-white/60 text-xs">{isRun ? 'times' : 'sets'}</span>
                 {group.rounds !== undefined && (
                   <button
                     onPointerDown={(e) => { e.preventDefault(); updateGroupRounds(group.id, undefined); setEditingGroupRounds(null) }}
-                    className="text-white/25 text-xs hover:text-white/50 transition-colors"
+                    className="text-white/60 text-xs hover:text-white/85 transition-colors"
                   >
                     reset to global
                   </button>
@@ -319,7 +321,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
             )}
 
             {group.exercises.length === 0 && (
-              <p className="text-white/20 text-sm py-3 pl-1">No {isRun ? 'steps' : 'exercises'} yet</p>
+              <p className="text-white/60 text-sm py-3 pl-1">No {isRun ? 'steps' : 'exercises'} yet</p>
             )}
 
             {group.exercises.map((ex, exIdx) => {
@@ -397,40 +399,42 @@ export function ExercisesTab({ workout, onChange }: Props) {
                       />
                     ) : (
                       <button
-                        className="flex-1 text-left text-white text-base hover:text-white/80 transition-colors min-w-0 truncate"
+                        className="flex-1 min-h-11 -my-2 text-left text-white text-base hover:text-white/80 transition-colors min-w-0 truncate"
                         onClick={() => { setEditingId(ex.id); setEditingNotes(null) }}
                       >
-                        {ex.name || <span className="text-white/30 italic">Unnamed</span>}
+                        {ex.name || <span className="text-white/60 italic">Unnamed</span>}
                       </button>
                     )}
 
                     <button
                       onClick={() => openExtra('work')}
-                      className="shrink-0 px-2 py-1 rounded-lg text-xs tabular-nums transition-colors"
-                      style={{
-                        backgroundColor: hasCustomWork ? 'rgba(240,64,122,0.12)' : 'rgba(255,255,255,0.05)',
-                        color: hasCustomWork ? '#f0407a' : 'rgba(255,255,255,0.25)',
-                      }}
+                      className="shrink-0 min-h-11 min-w-11 -my-2 flex items-center justify-center"
+                      aria-label={`${isRun ? 'Duration' : 'Work time'}: ${isRun ? fmtStep(ex.workTime ?? workout.workTime) : `${ex.workTime ?? workout.workTime} seconds`}. Tap to change`}
                     >
-                      {isRun
-                        ? fmtStep(ex.workTime ?? workout.workTime)
-                        : hasCustomWork ? `${ex.workTime}s` : `${workout.workTime}s`}
+                      <span className="px-2 py-1 rounded-lg text-xs tabular-nums transition-colors" style={{
+                        backgroundColor: hasCustomWork ? 'rgba(240,64,122,0.12)' : 'rgba(255,255,255,0.05)',
+                        color: hasCustomWork ? '#f0407a' : 'rgba(255,255,255,0.6)',
+                      }}>
+                        {isRun
+                          ? fmtStep(ex.workTime ?? workout.workTime)
+                          : hasCustomWork ? `${ex.workTime}s` : `${workout.workTime}s`}
+                      </span>
                     </button>
 
                     <button
                       onClick={openNotes}
-                      className="shrink-0 p-1 transition-colors"
-                      aria-label="Form cue"
+                      className="transition-colors w-11 h-11 -mx-1.5 -my-2 flex items-center justify-center shrink-0"
+                      aria-label={ex.notes ? 'Edit form cue' : 'Add form cue'}
                     >
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-                        stroke={ex.notes ? '#f0407a' : 'rgba(255,255,255,0.2)'}>
+                        stroke={ex.notes ? '#f0407a' : 'rgba(255,255,255,0.5)'}>
                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                       </svg>
                     </button>
 
                     <button
                       onClick={() => removeExercise(group.id, ex.id)}
-                      className="text-white/15 hover:text-red-400/60 transition-colors p-1 shrink-0"
+                      className="text-white/60 hover:text-red-400 transition-colors w-11 h-11 -mx-1.5 -my-2 flex items-center justify-center shrink-0"
                       aria-label="Remove exercise"
                     >
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -441,7 +445,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
 
                   {isEditingWork && (
                     <div className="flex items-center gap-3 pb-3 pl-10">
-                      <span className="text-white/30 text-xs">{isRun ? 'Duration:' : 'Work time:'}</span>
+                      <span className="text-white/60 text-xs">{isRun ? 'Duration:' : 'Work time:'}</span>
                       <input
                         ref={extraInputRef}
                         type="number"
@@ -461,18 +465,18 @@ export function ExercisesTab({ workout, onChange }: Props) {
                           if (e.key === 'Escape') setEditingExtra(null)
                         }}
                       />
-                      <span className="text-white/30 text-xs">{isRun ? 'min' : 'sec'}</span>
+                      <span className="text-white/60 text-xs">{isRun ? 'min' : 'sec'}</span>
                       {hasCustomWork && (
                         <button
                           onPointerDown={(e) => { e.preventDefault(); updateExercise(group.id, ex.id, { workTime: undefined }); setEditingExtra(null) }}
-                          className="text-white/25 text-xs hover:text-white/50 transition-colors">reset</button>
+                          className="text-white/60 text-xs hover:text-white/85 transition-colors">reset</button>
                       )}
                     </div>
                   )}
 
                   {editingNotes === ex.id && (
                     <div className="flex items-center gap-3 pb-3 pl-10">
-                      <span className="text-white/30 text-xs">Form cue:</span>
+                      <span className="text-white/60 text-xs">Form cue:</span>
                       <input
                         ref={notesInputRef}
                         type="text"
@@ -497,7 +501,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
                   {showRest && (
                     isEditingRest ? (
                       <div className="flex items-center gap-3 py-2 pl-10">
-                        <span className="text-white/30 text-xs">{isLastEx ? 'Rest between rounds:' : 'Rest:'}</span>
+                        <span className="text-white/60 text-xs">{isLastEx ? 'Rest between rounds:' : 'Rest:'}</span>
                         <input
                           ref={extraInputRef}
                           type="number"
@@ -515,21 +519,22 @@ export function ExercisesTab({ workout, onChange }: Props) {
                           }}
                           autoFocus
                         />
-                        <span className="text-white/30 text-xs">sec</span>
+                        <span className="text-white/60 text-xs">sec</span>
                         {hasCustomRest && (
                           <button
                             onPointerDown={(e) => { e.preventDefault(); updateExercise(group.id, ex.id, { restTime: undefined }); setEditingExtra(null) }}
-                            className="text-white/25 text-xs hover:text-white/50 transition-colors">reset</button>
+                            className="text-white/60 text-xs hover:text-white/85 transition-colors">reset</button>
                         )}
                       </div>
                     ) : (
                       <button
                         onClick={() => openExtra('rest')}
-                        className="flex items-center w-full py-1 gap-2 group"
+                        aria-label={`${isLastEx ? 'Rest between rounds' : 'Rest'}: ${ex.restTime ?? workout.restTime} seconds. Tap to change`}
+                        className="relative z-10 flex items-center w-full min-h-11 -my-2.5 gap-2 group"
                       >
                         <div className="h-px flex-1 ml-9 transition-colors" style={{ backgroundColor: hasCustomRest ? 'rgba(0,217,160,0.25)' : 'rgba(255,255,255,0.06)' }} />
                         <span className="text-xs tabular-nums transition-colors shrink-0"
-                          style={{ color: hasCustomRest ? (ex.restTime === 0 ? 'rgba(255,255,255,0.2)' : '#00d9a0') : 'rgba(255,255,255,0.2)' }}>
+                          style={{ color: hasCustomRest ? (ex.restTime === 0 ? 'rgba(255,255,255,0.6)' : '#00d9a0') : 'rgba(255,255,255,0.6)' }}>
                           {ex.restTime === 0 ? `no rest ${restWord}`.trim() : `rest ${ex.restTime ?? workout.restTime}s ${restWord}`.trim()}
                         </span>
                         <div className="h-px flex-1 mr-1 transition-colors" style={{ backgroundColor: hasCustomRest ? 'rgba(0,217,160,0.25)' : 'rgba(255,255,255,0.06)' }} />
@@ -551,7 +556,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
             {/* Add exercise */}
             <button
               onClick={() => addExercise(group.id)}
-              className="flex items-center gap-3 py-3 text-white/30 hover:text-white/55 transition-colors"
+              className="flex items-center gap-3 py-3 text-white/60 hover:text-white/85 transition-colors"
             >
               <span className="text-lg font-light leading-none">+</span>
               <span className="text-sm">{isRun ? 'Add step' : 'Add exercise'}</span>

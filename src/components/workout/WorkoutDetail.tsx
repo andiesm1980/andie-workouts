@@ -134,7 +134,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
           {/* Back / Close */}
           <button
             onClick={handleBack}
-            className="shrink-0 text-white/40 hover:text-white/70 transition-colors p-1 -ml-1"
+            className="shrink-0 w-11 h-11 -ml-2.5 flex items-center justify-center rounded-full text-white/75 hover:text-white transition-colors"
             aria-label={onClose ? 'Close' : 'Back'}
           >
             {onClose ? (
@@ -174,7 +174,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
             ) : (
               <button
                 onClick={() => { setEditName(workout.name); setEditingName(true) }}
-                className="text-white font-bold text-lg truncate w-full text-left hover:text-white/80 transition-colors"
+                className="min-h-11 text-white font-bold text-lg truncate w-full text-left hover:text-white/80 transition-colors"
               >
                 {workout.name}
               </button>
@@ -190,7 +190,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
           {isDirty && (
             <button
               onClick={handleSave}
-              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full transition-all active:scale-90"
+              className="shrink-0 w-11 h-11 flex items-center justify-center rounded-full transition-all active:scale-90"
               style={{ backgroundColor: accent + '28', color: accent }}
               aria-label="Save"
             >
@@ -203,7 +203,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
           {/* ⋯ menu */}
           <button
             onClick={() => setShowMenu(true)}
-            className="shrink-0 p-2 -mr-1 text-white/40 hover:text-white/70 transition-colors"
+            className="shrink-0 w-11 h-11 -mr-2.5 flex items-center justify-center rounded-full text-white/75 hover:text-white transition-colors"
             aria-label="More options"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -221,10 +221,11 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
                 update({ type: t })
                 if (t === 'hiit') setActiveTab('timer')
               }}
-              className="flex-1 py-1.5 rounded-lg text-xs font-semibold tracking-widest uppercase transition-all"
+              aria-pressed={workout.type === t}
+              className="flex-1 h-10 rounded-lg text-xs font-semibold tracking-widest uppercase transition-all"
               style={{
                 backgroundColor: workout.type === t ? accent : 'transparent',
-                color: workout.type === t ? accentText(accent) : 'rgba(255,255,255,0.35)',
+                color: workout.type === t ? accentText(accent) : 'rgba(255,255,255,0.7)',
                 boxShadow: workout.type === t ? `0 2px 14px ${accent}60` : 'none',
               }}
             >
@@ -239,8 +240,8 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className="py-3 px-1 mr-7 text-xs font-semibold tracking-widest uppercase transition-colors relative"
-              style={{ color: activeTab === tab ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.3)' }}
+              className="min-h-11 py-3 px-1 mr-7 text-xs font-semibold tracking-widest uppercase transition-colors relative"
+              style={{ color: activeTab === tab ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.65)' }}
             >
               {tab === 'timer' ? 'Timer' : workout.type === 'run' ? 'Blocks' : 'Exercises'}
               {activeTab === tab && (
@@ -412,7 +413,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
           >
             <div className="w-10 h-1 rounded-full mx-auto mb-5" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
             <p className="text-white text-lg font-semibold text-center mb-1">Unsaved changes</p>
-            <p className="text-white/35 text-sm text-center mb-6">Do you want to save your changes to this workout?</p>
+            <p className="text-white/60 text-sm text-center mb-6">Do you want to save your changes to this workout?</p>
             <button
               onClick={handleSaveAndLeave}
               className="w-full py-4 rounded-2xl font-semibold text-sm mb-3 transition-all active:scale-98"
@@ -430,7 +431,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
             <button
               onClick={() => setShowUnsaved(false)}
               className="w-full py-3 text-sm transition-colors"
-              style={{ color: 'rgba(255,255,255,0.3)' }}
+              style={{ color: 'rgba(255,255,255,0.6)' }}
             >
               Keep editing
             </button>
@@ -452,7 +453,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
           >
             <div className="w-10 h-1 rounded-full mx-auto mb-5" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
             <p className="text-white text-lg font-semibold text-center mb-1">Delete workout?</p>
-            <p className="text-white/35 text-sm text-center mb-6">This cannot be undone.</p>
+            <p className="text-white/60 text-sm text-center mb-6">This cannot be undone.</p>
             <button
               onClick={confirmDelete}
               className="w-full py-4 rounded-2xl font-semibold text-sm mb-3 transition-all active:scale-98"
@@ -463,7 +464,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
             <button
               onClick={() => setShowDeleteConfirm(false)}
               className="w-full py-3 text-sm transition-colors"
-              style={{ color: 'rgba(255,255,255,0.35)' }}
+              style={{ color: 'rgba(255,255,255,0.6)' }}
             >
               Cancel
             </button>

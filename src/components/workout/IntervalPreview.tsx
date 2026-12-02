@@ -36,7 +36,7 @@ function Bubble({ label, color, size, dim, phase }: BubbleProps) {
         {label}
       </div>
       {phase && (
-        <span className="text-[9px] uppercase tracking-widest" style={{ color: dim ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.28)' }}>
+        <span className="text-xs uppercase tracking-widest" style={{ color: dim ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.7)' }}>
           {phase}
         </span>
       )}
@@ -90,14 +90,14 @@ export function IntervalPreview({ workout }: Props) {
 
         {intervals > 5 && (
           <div className="self-start pt-3 shrink-0">
-            <span className="text-white/30 text-xs">+{intervals - 5}</span>
+            <span className="text-white/60 text-xs">+{intervals - 5}</span>
           </div>
         )}
 
         {/* Sets count */}
         <div className="flex items-center self-center gap-1 ml-1 shrink-0">
           <span className="text-white/55 text-sm font-semibold">×{workout.rounds}</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="text-white/30">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="text-white/60">
             <path d="M6 9l6 6 6-6" />
           </svg>
         </div>
