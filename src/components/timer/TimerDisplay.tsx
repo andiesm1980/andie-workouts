@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useTimer } from '@/hooks/useTimer'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { initAudio, setSoundEnabled, setVoiceEnabled as setAudioVoiceEnabled, setTimingDebug, subscribeTimingLog, getTimingLog } from '@/lib/audio'
-import { usesGroups, WARMUP_COLOR } from '@/lib/workoutUtils'
+import { usesGroups } from '@/lib/workoutUtils'
 import { haptic } from '@/lib/haptics'
 import { useWorkoutStore } from '@/store/workoutStore'
 import type { Workout } from '@/types/workout'
@@ -193,17 +193,11 @@ export function TimerDisplay({ workout }: Props) {
 
   const secondaryLinks = (timer.isWarmup || canSkipBlock) && (
     <div className="flex justify-center">
-      {timer.isWarmup ? (
-        <button onClick={(e) => { e.stopPropagation(); handleSkipWarmup() }}
-          className="px-5 rounded-full font-semibold text-[15px] transition-transform active:scale-95"
-          style={{ minHeight: 44, backgroundColor: `${WARMUP_COLOR}26`, color: WARMUP_COLOR }}>
-          Skip warm-up →
-        </button>
-      ) : (
-        <button onClick={(e) => { e.stopPropagation(); handleSkipBlock() }} className="px-4 text-white/70 font-medium text-[15px]" style={{ minHeight: 44 }}>
-          Skip {blockWord} →
-        </button>
-      )}
+      <button onClick={(e) => { e.stopPropagation(); if (timer.isWarmup) { handleSkipWarmup() } else { handleSkipBlock() } }}
+        className="px-5 rounded-full font-semibold text-[15px] text-white/90 transition-transform active:scale-95"
+        style={{ minHeight: 44, backgroundColor: 'rgba(255,255,255,0.08)' }}>
+        {timer.isWarmup ? 'Skip warm-up →' : `Skip ${blockWord} →`}
+      </button>
     </div>
   )
 
@@ -220,7 +214,7 @@ export function TimerDisplay({ workout }: Props) {
       </div>
       <div className="flex gap-1.5 mt-4" role="progressbar" aria-label="Exercises in this block" aria-valuemin={0} aria-valuemax={model.blockSize} aria-valuenow={model.position}>
         {model.bar.map((b, i) => (
-          <div key={i} className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}>
+          <div key={i} className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: i === model.position - 1 ? `${color}55` : 'rgba(255,255,255,0.16)' }}>
             <div className="h-full rounded-full" style={{ width: `${b.fill * 100}%`, backgroundColor: color, transition: 'width 1s linear' }} />
           </div>
         ))}
@@ -455,7 +449,7 @@ export function TimerDisplay({ workout }: Props) {
         </div>
         <div className="flex gap-1.5 mt-5" role="progressbar" aria-label="Exercises in this block" aria-valuemin={0} aria-valuemax={model.blockSize} aria-valuenow={model.position}>
           {model.bar.map((b, i) => (
-            <div key={i} className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}>
+            <div key={i} className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: i === model.position - 1 ? `${color}55` : 'rgba(255,255,255,0.16)' }}>
               <div className="h-full rounded-full" style={{ width: `${b.fill * 100}%`, backgroundColor: color, transition: 'width 1s linear' }} />
             </div>
           ))}
@@ -482,7 +476,7 @@ export function TimerDisplay({ workout }: Props) {
   )
 
   return (
-    <div className="h-[100dvh] select-none relative overflow-hidden" style={{ backgroundColor: tint(color, 12), transition: 'background-color 0.5s ease' }}>
+    <div className="h-[100dvh] select-none relative overflow-hidden" style={{ backgroundColor: tint(color, 14), transition: 'background-color 0.5s ease' }}>
       <div className="h-full md:hidden">{mobile}</div>
       <div className="h-full hidden md:block">{desktop}</div>
 

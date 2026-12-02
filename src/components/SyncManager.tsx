@@ -5,7 +5,7 @@ import { useWorkoutStore } from '@/store/workoutStore'
 import { useDrive, type WorkoutsPayload } from '@/context/DriveContext'
 
 export function SyncManager() {
-  const { workouts, sessions, reminders, warmupTemplates, moveWorkout, setSessions, setReminders, setWarmupTemplates } = useWorkoutStore()
+  const { workouts, sessions, reminders, warmupTemplates, schedule, moveWorkout, setSessions, setReminders, setWarmupTemplates, setSchedule } = useWorkoutStore()
   const drive = useDrive()
 
   // Use refs so event handlers always see the latest values without re-registering
@@ -19,6 +19,8 @@ export function SyncManager() {
   setRemindersRef.current = setReminders
   const setWarmupTemplatesRef = useRef(setWarmupTemplates)
   setWarmupTemplatesRef.current = setWarmupTemplates
+  const setScheduleRef = useRef(setSchedule)
+  setScheduleRef.current = setSchedule
   driveRef.current = drive
 
   const applyRemote = (data: WorkoutsPayload) => {
@@ -27,6 +29,7 @@ export function SyncManager() {
     // Older sync files have no reminders; keep the local ones rather than wiping them
     if (data.reminders) setRemindersRef.current(data.reminders)
     if (data.warmupTemplates) setWarmupTemplatesRef.current(data.warmupTemplates)
+    if (data.schedule) setScheduleRef.current(data.schedule)
   }
 
   // On startup: load from GitHub first, then enable auto-save
@@ -42,9 +45,9 @@ export function SyncManager() {
   // Auto-save to GitHub on any workout/session change (all routes)
   useEffect(() => {
     if (!readyToSave.current) return
-    drive.scheduleSave({ workouts, sessions, reminders, warmupTemplates })
+    drive.scheduleSave({ workouts, sessions, reminders, warmupTemplates, schedule })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workouts, sessions, reminders, warmupTemplates])
+  }, [workouts, sessions, reminders, warmupTemplates, schedule])
 
   // Re-sync from GitHub when the app comes back into focus after 60+ seconds away
   useEffect(() => {

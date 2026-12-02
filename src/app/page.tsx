@@ -95,7 +95,7 @@ const JS_TO_KEY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
 export default function HomePage() {
   const router = useRouter()
-  const { workouts, sessions, addWorkout, deleteWorkout, clearHistory, moveWorkout, reminderDays, lastBackupAt, reminderSnoozedAt, setLastBackupAt, setReminderSnoozedAt, schedule } = useWorkoutStore()
+  const { workouts, sessions, addWorkout, deleteWorkout, clearHistory, moveWorkout, reminderDays, lastBackupAt, reminderSnoozedAt, setLastBackupAt, setReminderSnoozedAt, schedule, setSchedule } = useWorkoutStore()
   const todayKey = JS_TO_KEY[new Date().getDay()]
 
   // Frozen per visit to the home screen; good enough for day-level stats
@@ -224,16 +224,25 @@ export default function HomePage() {
     const file = e.target.files?.[0]
     if (!file) return
     try {
-      const imported = await parseImportFile(file)
+      const { workouts: imported, schedule: importedPlan } = await parseImportFile(file)
       const existingIds = new Set(workouts.map((w) => w.id))
       const existingNames = new Set(workouts.map((w) => w.name.trim().toLowerCase()))
       let count = 0
       imported.forEach((w) => {
         if (existingIds.has(w.id) || existingNames.has(w.name.trim().toLowerCase())) return
         addWorkout(w)
+        existingIds.add(w.id)
         count++
       })
-      setImportMsg(`${count} workout${count !== 1 ? 's' : ''} imported`)
+      // Older exports have no plan: keep the local one. Otherwise restore it, minus
+      // days pointing at workouts that weren't imported (e.g. skipped duplicates)
+      let planMsg = ''
+      if (importedPlan) {
+        const plan = Object.fromEntries(Object.entries(importedPlan).filter(([, id]) => id === '__rest__' || existingIds.has(id)))
+        setSchedule(plan)
+        planMsg = ' · weekly plan restored'
+      }
+      setImportMsg(`${count} workout${count !== 1 ? 's' : ''} imported${planMsg}`)
       setTimeout(() => setImportMsg(null), 3000)
     } catch {
       setImportMsg('Invalid file')
@@ -353,7 +362,7 @@ export default function HomePage() {
                 : 'You haven\'t backed up yet'}
             </p>
             <button
-              onClick={() => { exportWorkouts(workouts); setLastBackupAt(Date.now()) }}
+              onClick={() => { exportWorkouts(workouts, schedule); setLastBackupAt(Date.now()) }}
               className="w-full min-h-11 rounded-xl text-sm font-semibold transition-all active:scale-95"
               style={{ backgroundColor: '#f0407a', color: '#fff' }}
             >
@@ -748,7 +757,7 @@ export default function HomePage() {
       <OverflowSheet
         isOpen={showOverflow}
         onClose={() => setShowOverflow(false)}
-        onExport={() => { exportWorkouts(workouts); setLastBackupAt(Date.now()); setShowOverflow(false) }}
+        onExport={() => { exportWorkouts(workouts, schedule); setLastBackupAt(Date.now()); setShowOverflow(false) }}
         onImport={() => { importInputRef.current?.click(); setShowOverflow(false) }}
         onDeduplicate={handleDeduplicate}
         onSettings={() => { setShowOverflow(false); setShowSettings(true) }}

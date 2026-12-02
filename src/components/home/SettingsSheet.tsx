@@ -11,7 +11,7 @@ interface Props {
 }
 
 export function SettingsSheet({ isOpen, onClose }: Props) {
-  const { workouts, sessions, reminderDays, lastBackupAt, setReminderDays, setLastBackupAt, moveWorkout, setSessions, setReminders, setWarmupTemplates, timingDebug, setTimingDebug, voiceEnabled, setVoiceEnabled } = useWorkoutStore()
+  const { workouts, sessions, reminderDays, lastBackupAt, setReminderDays, setLastBackupAt, moveWorkout, setSessions, setReminders, setWarmupTemplates, setSchedule, timingDebug, setTimingDebug, voiceEnabled, setVoiceEnabled } = useWorkoutStore()
   const drive = useDrive()
   const [tokenCopied, setTokenCopied] = useState(false)
 
@@ -56,6 +56,7 @@ export function SettingsSheet({ isOpen, onClose }: Props) {
                       setSessions(data.sessions)
                       if (data.reminders) setReminders(data.reminders)
                       if (data.warmupTemplates) setWarmupTemplates(data.warmupTemplates)
+                      if (data.schedule) setSchedule(data.schedule)
                     }).catch(() => {})
                   }}
                   disabled={drive.status === 'syncing'}

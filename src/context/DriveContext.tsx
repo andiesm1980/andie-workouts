@@ -71,6 +71,7 @@ export interface WorkoutsPayload {
   sessions: CompletedSession[]
   reminders?: Reminder[] // absent in files saved before reminders existed
   warmupTemplates?: WarmupTemplate[] // absent in files saved before warm-up templates existed
+  schedule?: Record<string, string>  // weekly plan; absent in older files
 }
 
 interface DriveCtx {
@@ -173,8 +174,8 @@ export function DriveProvider({ children }: { children: React.ReactNode }) {
       setStatus('idle')
       if (!result) return null
       localStorage.setItem(SHA_KEY, result.sha)
-      const d = result.data as { workouts?: Workout[]; sessions?: CompletedSession[]; reminders?: Reminder[]; warmupTemplates?: WarmupTemplate[] }
-      return { workouts: d.workouts ?? [], sessions: d.sessions ?? [], reminders: d.reminders, warmupTemplates: d.warmupTemplates }
+      const d = result.data as { workouts?: Workout[]; sessions?: CompletedSession[]; reminders?: Reminder[]; warmupTemplates?: WarmupTemplate[]; schedule?: Record<string, string> }
+      return { workouts: d.workouts ?? [], sessions: d.sessions ?? [], reminders: d.reminders, warmupTemplates: d.warmupTemplates, schedule: d.schedule }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Load failed')
       setStatus('error')

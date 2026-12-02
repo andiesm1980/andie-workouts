@@ -150,6 +150,7 @@ interface WorkoutStore {
   setLastBackupAt: (ts: number) => void
   setReminderSnoozedAt: (ts: number) => void
   setScheduleDay: (day: string, workoutId: string | null) => void
+  setSchedule: (schedule: Record<string, string>) => void
   addReminder: (reminder: Reminder) => void
   updateReminder: (id: string, updates: Partial<Reminder>) => void
   deleteReminder: (id: string) => void
@@ -224,6 +225,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
           else next[day] = workoutId
           return { schedule: next }
         }),
+      setSchedule: (schedule) => set({ schedule }),
       addReminder: (reminder) =>
         set((state) => ({ reminders: [...state.reminders, reminder] })),
       updateReminder: (id, updates) =>

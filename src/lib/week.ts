@@ -61,7 +61,7 @@ export interface WeekDay {
  * Status of each day of the week containing `today`.
  * - done: any session that day (planned or not, rest days included)
  * - missed: past planned day without a session
- * - today: today, planned or free, not done yet
+ * - today: today, planned or free, not done yet (a rest day stays 'rest')
  * - pending: future planned day
  * - rest: rest day without a session
  * - free: nothing planned and nothing done
@@ -78,8 +78,8 @@ export function weekDays(sessions: Pick<CompletedSession, 'date'>[], schedule: R
     const isToday = date === todayStart
     let status: DayStatus
     if (done) status = 'done'
-    else if (isToday) status = 'today'
     else if (isRest) status = 'rest'
+    else if (isToday) status = 'today'
     else if (!workoutId) status = 'free'
     else status = date < todayStart ? 'missed' : 'pending'
     return { key, date, status, workoutId, isToday, done }

@@ -105,3 +105,8 @@ test('week progress and day statuses', () => {
   const statuses = weekDays(sessions, SIX, TODAY).map((d) => d.status)
   assert.deepEqual(statuses, ['done', 'missed', 'today', 'pending', 'pending', 'pending', 'done'])
 })
+
+test('a rest day today shows as rest, not as today', () => {
+  const plan = { ...SIX, wed: '__rest__' }
+  assert.equal(weekDays([], plan, TODAY)[2].status, 'rest')
+})
