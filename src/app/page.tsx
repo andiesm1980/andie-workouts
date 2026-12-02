@@ -147,6 +147,7 @@ export default function HomePage() {
   const activeReminders = useActiveReminders()
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [showSearch, setShowSearch] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // Desktop (≥1024px) top-level view; smaller screens always show the list
   const [tab, setTab] = useState<'dashboard' | 'workouts' | 'history'>('dashboard')
@@ -284,7 +285,7 @@ export default function HomePage() {
             <h1 className="text-white text-3xl font-bold tracking-tight">Workouts</h1>
           </div>
           <div className="flex items-center gap-2 ml-auto">
-            <StreakPill weeks={streak} size="sm" />
+            <StreakPill weeks={streak} />
             {/* New — desktop only (mobile uses FAB) */}
             <button
               onClick={() => setShowPicker(true)}
@@ -312,85 +313,60 @@ export default function HomePage() {
           <p className="text-white/50 text-xs mb-3 text-center">{importMsg}</p>
         )}
 
-        {workouts.length > 0 && (
-          <div className="relative">
-            <svg
-              className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              width="15" height="15" viewBox="0 0 24 24" fill="none"
-              stroke="rgba(255,255,255,0.25)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-            >
-              <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search workouts…"
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm text-white placeholder-white/45 focus:outline-none focus:ring-1"
-              style={{
-                backgroundColor: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.07)',
-                caretColor: '#f0407a',
-              }}
-            />
-          </div>
-        )}
       </div>
-
-      {/* Training reminders that are due */}
-      {activeReminders.active.length > 0 && (
-        <div className="mx-6 mb-3 flex flex-col gap-2">
-          {activeReminders.active.map((r) => {
-            // Linked reminders match their workout page's accent; unlinked ones use amber
-            const linked = workouts.find((w) => r.workoutIds.includes(w.id))
-            return (
-              <ReminderBanner
-                key={r.id}
-                reminder={r}
-                accent={linked ? (linked.accentColor ?? '#f0407a') : '#fbbf24'}
-                onDone={() => activeReminders.markDone(r)}
-                onSnooze={() => activeReminders.snooze(r)}
-              />
-            )
-          })}
-        </div>
-      )}
-
-      {/* Backup reminder banner */}
-      {reminderDue && (
-        <div className="mx-6 mb-3 rounded-2xl px-4 py-3" style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}>
-          <div className="flex items-start justify-between gap-2 mb-2">
-            <p className="text-white/80 text-sm font-medium leading-snug">Time to back up your workouts</p>
-            <button onClick={() => setReminderSnoozedAt(Date.now())} aria-label="Dismiss backup reminder" className="w-11 h-11 -mr-3 -mt-3 flex items-center justify-center text-white/60 hover:text-white/85 shrink-0">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
-          <p className="text-white/60 text-xs mb-3">
-            {lastBackupAt > 0
-              ? `Last backup ${Math.floor((Date.now() - lastBackupAt) / 86_400_000)} days ago`
-              : 'You haven\'t backed up yet'}
-          </p>
-          <button
-            onClick={() => { exportWorkouts(workouts); setLastBackupAt(Date.now()) }}
-            className="w-full min-h-11 rounded-xl text-sm font-semibold transition-all active:scale-95"
-            style={{ backgroundColor: '#f0407a', color: '#fff' }}
-          >
-            Back up now
-          </button>
-        </div>
-      )}
-
-      {/* This week: plan + progress */}
-      <div className="px-6 pt-2 pb-4">
-        <WeekCard sessions={sessions} schedule={schedule} workouts={workouts} now={now} onDay={setSchedulingDay} />
-      </div>
-
-      <div className="h-px mx-6 shrink-0" style={{ backgroundColor: 'rgba(255,255,255,0.06)' }} />
 
       {/* Scrollable list */}
-      <div className="flex-1 overflow-y-auto px-6 pt-3 pb-32 md:pb-12">
+      <div className="flex-1 overflow-y-auto px-6 pt-1 pb-32 md:pb-12">
+        {/* Training reminders that are due */}
+        {activeReminders.active.length > 0 && (
+          <div className="mb-3 flex flex-col gap-2">
+            {activeReminders.active.map((r) => {
+              // Linked reminders match their workout page's accent; unlinked ones use amber
+              const linked = workouts.find((w) => r.workoutIds.includes(w.id))
+              return (
+                <ReminderBanner
+                  key={r.id}
+                  reminder={r}
+                  accent={linked ? (linked.accentColor ?? '#f0407a') : '#fbbf24'}
+                  onDone={() => activeReminders.markDone(r)}
+                  onSnooze={() => activeReminders.snooze(r)}
+                />
+              )
+            })}
+          </div>
+        )}
+
+        {/* Backup reminder banner */}
+        {reminderDue && (
+          <div className="mb-3 rounded-2xl px-4 py-3" style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <p className="text-white/80 text-sm font-medium leading-snug">Time to back up your workouts</p>
+              <button onClick={() => setReminderSnoozedAt(Date.now())} aria-label="Dismiss backup reminder" className="w-11 h-11 -mr-3 -mt-3 flex items-center justify-center text-white/60 hover:text-white/85 shrink-0">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <p className="text-white/60 text-xs mb-3">
+              {lastBackupAt > 0
+                ? `Last backup ${Math.floor((Date.now() - lastBackupAt) / 86_400_000)} days ago`
+                : 'You haven\'t backed up yet'}
+            </p>
+            <button
+              onClick={() => { exportWorkouts(workouts); setLastBackupAt(Date.now()) }}
+              className="w-full min-h-11 rounded-xl text-sm font-semibold transition-all active:scale-95"
+              style={{ backgroundColor: '#f0407a', color: '#fff' }}
+            >
+              Back up now
+            </button>
+          </div>
+        )}
+
+        {/* This week: plan + progress */}
+        <div className="pb-4">
+          <WeekCard sessions={sessions} schedule={schedule} workouts={workouts} now={now} onDay={setSchedulingDay} />
+        </div>
+
         {workouts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <div
@@ -415,8 +391,6 @@ export default function HomePage() {
               Create workout
             </button>
           </div>
-        ) : filtered.length === 0 ? (
-          <p className="text-white/60 text-sm py-10 text-center">No workouts match "{query}"</p>
         ) : (
           <>
             {(() => {
@@ -464,6 +438,45 @@ export default function HomePage() {
                 </div>
               )
             })()}
+            {/* ALL WORKOUTS + search that opens in place */}
+            <div className="flex items-center justify-between min-h-11 mb-2">
+              {showSearch || query ? (
+                <div className="relative flex-1 flex items-center">
+                  <svg className="absolute left-3 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="rgba(255,255,255,0.6)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input
+                    type="text"
+                    inputMode="search"
+                    enterKeyHint="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); setShowSearch(false) } }}
+                    placeholder="Search workouts…"
+                    aria-label="Search workouts"
+                    autoFocus
+                    className="w-full h-11 pl-9 pr-12 rounded-xl text-[15px] text-white placeholder-white/45 focus:outline-none"
+                    style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', caretColor: '#f0407a' }}
+                  />
+                  <button onClick={() => { setQuery(''); setShowSearch(false) }} aria-label="Close search"
+                    className="absolute right-0 w-11 h-11 flex items-center justify-center text-white/70 hover:text-white">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <p className="font-bold uppercase" style={{ fontSize: 13, letterSpacing: '0.08em', color: '#a9a9b6' }}>All workouts</p>
+                  <button onClick={() => setShowSearch(true)} aria-label="Search workouts"
+                    className="w-11 h-11 -mr-2.5 flex items-center justify-center rounded-full text-white/80 hover:text-white transition-colors">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                  </button>
+                </>
+              )}
+            </div>
+            {filtered.length === 0 && <p className="text-white/60 text-sm py-10 text-center">No workouts match &ldquo;{query}&rdquo;</p>}
           {filtered.map((workout, i) => {
             const globalIdx = workouts.indexOf(workout)
             const isDragging = dragActive?.id === workout.id
@@ -717,7 +730,7 @@ export default function HomePage() {
         onClick={() => setShowPicker(true)}
         className="md:hidden fixed z-40 flex items-center justify-center rounded-full shadow-xl transition-all active:scale-95"
         style={{
-          width: 56, height: 56,
+          width: 64, height: 64,
           right: 20,
           bottom: 'max(calc(env(safe-area-inset-bottom) + 20px), 28px)',
           backgroundColor: '#f0407a',

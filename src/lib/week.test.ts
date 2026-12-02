@@ -61,17 +61,21 @@ test('several sessions on one day count as one day', () => {
   assert.equal(computeWeeklyStreak([...sessions, ...week(W1, [4])], SIX, TODAY), 1)
 })
 
-test('rest days do not count, unplanned days do (swaps are fine)', () => {
+test('only planned days count: rest and unplanned days do not', () => {
   const plan = { mon: 'a', wed: 'b', fri: 'c', sun: '__rest__' } // 3 planned → threshold 2
-  // Training only on Sunday (rest) → doesn't count
-  assert.equal(computeWeeklyStreak(week(W1, [6]), plan, TODAY), 0)
-  // Tue + Thu (unplanned) → 2 days → counts
-  assert.equal(computeWeeklyStreak(week(W1, [1, 3]), plan, TODAY), 1)
+  const thisWeek = week(W0, [0]) // Mon done, Wed–Fri still possible
+  // Training only on Sunday (rest) or Tue + Thu (unplanned) → last week doesn't count
+  assert.equal(computeWeeklyStreak([...week(W1, [6]), ...thisWeek], plan, TODAY), 0)
+  assert.equal(computeWeeklyStreak([...week(W1, [1, 3]), ...thisWeek], plan, TODAY), 0)
+  // Mon + Fri (planned) → counts
+  assert.equal(computeWeeklyStreak([...week(W1, [0, 4]), ...thisWeek], plan, TODAY), 1)
+  // X of Y ignores the unplanned Tuesday
+  assert.equal(weekProgress([...week(W0, [0, 1])], plan, TODAY).done, 1)
 })
 
 test('one planned day needs one workout', () => {
   const plan = { sat: 'a' }
-  const sessions = [...week(W2, [5]), ...week(W1, [2])]
+  const sessions = [...week(W2, [5]), ...week(W1, [5])] // Saturday this week still ahead
   assert.equal(computeWeeklyStreak(sessions, plan, TODAY), 2)
 })
 

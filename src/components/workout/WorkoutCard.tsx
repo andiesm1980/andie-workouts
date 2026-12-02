@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import type { Workout } from '@/types/workout'
 import { computeTotalTime, computeWarmupTime, formatDuration, formatWithWarmup, formatWarmup, WARMUP_COLOR } from '@/lib/workoutUtils'
 
@@ -37,12 +37,45 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
   const swipe = useRef<{ startX: number; startY: number; locked: boolean; cancelled: boolean } | null>(null)
   const wasSwipeRef = useRef(false)
 
+  // Long-press (touch or mouse) picks the card up for reordering; there's no handle
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pressStart = useRef<{ x: number; y: number } | null>(null)
+  const blockScroll = useRef<((e: TouchEvent) => void) | null>(null)
+  const cancelPress = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current)
+    pressTimer.current = null
+    pressStart.current = null
+  }
+  const releaseScroll = () => {
+    if (blockScroll.current) window.removeEventListener('touchmove', blockScroll.current)
+    blockScroll.current = null
+  }
+  useEffect(() => () => { cancelPress(); releaseScroll() }, [])
+
   const onCardPointerDown = (e: React.PointerEvent) => {
+    if (onDragHandlePointerDown && !revealed) {
+      pressStart.current = { x: e.clientX, y: e.clientY }
+      pressTimer.current = setTimeout(() => {
+        pressTimer.current = null
+        swipe.current = null
+        wasSwipeRef.current = true // the release mustn't also open the workout
+        // Keep the page still while the card is being dragged
+        const prevent = (ev: TouchEvent) => ev.preventDefault()
+        blockScroll.current = prevent
+        window.addEventListener('touchmove', prevent, { passive: false })
+        window.addEventListener('pointerup', releaseScroll, { once: true })
+        window.addEventListener('pointercancel', releaseScroll, { once: true })
+        navigator.vibrate?.(10)
+        onDragHandlePointerDown(e)
+      }, 450)
+    }
     if (e.pointerType === 'mouse') return
     swipe.current = { startX: e.clientX, startY: e.clientY, locked: false, cancelled: false }
   }
 
   const onCardPointerMove = (e: React.PointerEvent) => {
+    const p = pressStart.current
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancelPress()
     const s = swipe.current
     if (!s || s.cancelled) return
     const dx = e.clientX - s.startX
@@ -60,6 +93,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
   }
 
   const onCardPointerUp = () => {
+    cancelPress()
     const s = swipe.current
     swipe.current = null
     if (!s || s.cancelled) return
@@ -89,7 +123,8 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
 
   return (
     <div
-      className="relative overflow-hidden rounded-xl"
+      className="relative overflow-hidden rounded-[18px]"
+      onContextMenu={(e) => e.preventDefault()}
       onPointerDown={onCardPointerDown}
       onPointerMove={onCardPointerMove}
       onPointerUp={onCardPointerUp}
@@ -124,7 +159,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
         tabIndex={0}
         onKeyDown={(e) => e.key === 'Enter' && handleSelect()}
         aria-label={`Open ${workout.name}`}
-        className="flex items-center gap-2 py-4 px-2 cursor-pointer"
+        className="flex items-center gap-3 min-h-[76px] pl-4 pr-1 cursor-pointer select-none"
         style={{
           transform: `translateX(${offset}px)`,
           transition: isAnimating ? 'transform 0.25s ease' : 'none',
@@ -133,33 +168,15 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
       >
         {/* Accent stripe */}
         <div
-          className="self-stretch w-[3px] rounded-full shrink-0"
-          style={{ backgroundColor: accent + '80' }}
+          className="self-stretch w-1 my-[14px] rounded-full shrink-0"
+          style={{ backgroundColor: accent }}
         />
-
-        {onDragHandlePointerDown && (
-          <div
-            onPointerDown={(e) => { e.stopPropagation(); onDragHandlePointerDown(e) }}
-            onClick={(e) => e.stopPropagation()}
-            aria-label={`Reorder ${workout.name}`}
-            style={{ cursor: 'grab', touchAction: 'none' }}
-            className="shrink-0 flex flex-col gap-[3px] py-1"
-          >
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="flex gap-[3px]">
-                {[0, 1].map((j) => (
-                  <div key={j} className="w-[3px] h-[3px] rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.18)' }} />
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
 
         <div className="flex flex-1 items-center gap-3 min-w-0">
           <div className="flex-1 min-w-0">
             {/* Name row */}
             <div className="flex items-center gap-1.5 min-w-0">
-              <p className="text-white font-medium text-base truncate leading-snug">{workout.name}</p>
+              <p className="text-white font-semibold text-[17px] truncate leading-snug">{workout.name}</p>
               {workout.pinned && (
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="#fbbf24" stroke="none" className="shrink-0 mb-0.5">
                   <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
@@ -168,7 +185,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
             </div>
 
             {/* Detail row */}
-            <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+            <div className="flex items-center gap-2 mt-1 min-w-0">
               {/* Planned day(s) */}
               <span
                 className="text-xs font-bold px-1.5 py-px rounded shrink-0 tracking-wide"
@@ -179,18 +196,18 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
 
               {/* Desktop-only detail text */}
               {workout.type === 'hiit' && (
-                <span className="hidden sm:inline text-white/60 text-xs truncate">
+                <span className="hidden sm:inline text-[14px] truncate" style={{ color: '#b9b9c4' }}>
                   {workout.rounds} rounds · {workout.workTime}s / {workout.restTime}s
                 </span>
               )}
               {workout.type !== 'hiit' && exCount !== null && exCount > 0 && (
-                <span className="hidden sm:inline text-white/60 text-xs truncate">
+                <span className="hidden sm:inline text-[14px] truncate" style={{ color: '#b9b9c4' }}>
                   {exCount} {countWord}{exCount !== 1 ? 's' : ''}
                 </span>
               )}
 
               {/* Mobile-only: exercises · duration in one muted string */}
-              <span className="sm:hidden text-white/60 text-xs truncate">
+              <span className="sm:hidden text-[14px] truncate" style={{ color: '#b9b9c4' }}>
                 {workout.type === 'hiit'
                   ? `${workout.rounds} rounds · ${workout.workTime}s / ${workout.restTime}s · ${formatDuration(total)}`
                   : exCount !== null && exCount > 0
@@ -218,9 +235,11 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
             )}
           </span>
 
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-            <path d="M9 18l6-6-6-6" />
-          </svg>
+          <span className="w-11 h-11 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+          </span>
         </div>
       </div>
     </div>

@@ -88,40 +88,35 @@ export function weekDays(sessions: Pick<CompletedSession, 'date'>[], schedule: R
 
 export interface WeekProgress {
   planned: number   // days with a workout assigned
-  done: number      // days trained (rest days excluded), capped at planned
+  done: number      // planned days with at least one session
   threshold: number // done needed for the week to count
   missed: number    // past planned days without a session
   left: number      // planned days from today on, not done yet
 }
 
-/**
- * Progress for the week containing `today`. Training on an unplanned day counts
- * (swapping days is fine); training on a rest day doesn't.
- */
+/** Progress for the week containing `today`. Only planned days count; rest and unplanned days don't. */
 export function weekProgress(sessions: Pick<CompletedSession, 'date'>[], schedule: Record<string, string>, today: number, days = sessionDays(sessions)): WeekProgress {
   const list = weekDays(sessions, schedule, today, days)
   const planned = plannedDays(schedule).length
-  const trained = list.filter((d) => d.done && schedule[d.key] !== REST).length
   return {
     planned,
-    done: Math.min(planned, trained),
+    done: list.filter((d) => d.done && d.workoutId).length,
     threshold: weekThreshold(planned),
     missed: list.filter((d) => d.status === 'missed').length,
     left: list.filter((d) => !d.done && d.workoutId && d.date >= dayStart(today)).length,
   }
 }
 
-function weekMet(monday: number, schedule: Record<string, string>, days: Set<number>, threshold: number, planned: number): boolean {
-  let trained = 0
-  DAY_KEYS.forEach((key, i) => {
-    if (schedule[key] !== REST && days.has(dayOfWeek(monday, i))) trained++
-  })
-  return Math.min(planned, trained) >= threshold
+const isPlanned = (schedule: Record<string, string>, key: DayKey) => !!schedule[key] && schedule[key] !== REST
+
+function weekMet(monday: number, schedule: Record<string, string>, days: Set<number>, threshold: number): boolean {
+  const done = DAY_KEYS.filter((key, i) => isPlanned(schedule, key) && days.has(dayOfWeek(monday, i))).length
+  return done >= threshold
 }
 
 /**
- * Consecutive Monday–Sunday weeks with at least `planned - 1` (min 1) training
- * days, where planned = days with a workout in the weekly schedule. The current
+ * Consecutive Monday–Sunday weeks with at least `planned - 1` (min 1) planned
+ * days done, where planned = days with a workout in the weekly schedule. The current
  * week counts once it's met; until then it neither counts nor breaks the streak
  * while it can still be met. Returns 0 when nothing is planned.
  */
@@ -133,17 +128,16 @@ export function computeWeeklyStreak(sessions: Pick<CompletedSession, 'date'>[], 
   const monday = weekStart(today)
 
   let streak = 0
-  if (weekMet(monday, schedule, days, threshold, planned)) {
+  if (weekMet(monday, schedule, days, threshold)) {
     streak = 1
   } else {
-    // Still reachable? Count training days left from today (today included if not done)
+    // Still reachable? Planned days done + planned days left from today (today included if not done)
     const todayStart = dayStart(today)
-    const trained = DAY_KEYS.reduce((n, key, i) => n + (schedule[key] !== REST && days.has(dayOfWeek(monday, i)) ? 1 : 0), 0)
-    const possible = DAY_KEYS.reduce((n, key, i) => {
+    const reachable = DAY_KEYS.filter((key, i) => {
       const date = dayOfWeek(monday, i)
-      return n + (date >= todayStart && schedule[key] !== REST && !days.has(date) ? 1 : 0)
-    }, 0)
-    if (Math.min(planned, trained + possible) < threshold) return 0
+      return isPlanned(schedule, key) && (days.has(date) || date >= todayStart)
+    }).length
+    if (reachable < threshold) return 0
   }
 
   // Walk back through the previous weeks until one falls short
@@ -153,7 +147,7 @@ export function computeWeeklyStreak(sessions: Pick<CompletedSession, 'date'>[], 
     d.setDate(d.getDate() - 7 * w)
     const m = d.getTime()
     if (m + 7 * DAY_MS < earliest) break
-    if (!weekMet(m, schedule, days, threshold, planned)) break
+    if (!weekMet(m, schedule, days, threshold)) break
     streak++
   }
   return streak
@@ -167,7 +161,7 @@ export function computeBestStreak(sessions: Pick<CompletedSession, 'date'>[], sc
   const days = sessionDays(sessions)
   let best = 0, run = 0
   for (let m = weekStart(Math.min(...days)); m <= weekStart(today); ) {
-    if (weekMet(m, schedule, days, threshold, planned)) { run++; best = Math.max(best, run) }
+    if (weekMet(m, schedule, days, threshold)) { run++; best = Math.max(best, run) }
     else if (m !== weekStart(today)) run = 0
     const d = new Date(m)
     d.setDate(d.getDate() + 7)

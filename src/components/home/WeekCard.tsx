@@ -11,13 +11,13 @@ const MoonIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
 )
 
-export function StreakPill({ weeks, size = 'md' }: { weeks: number; size?: 'sm' | 'md' }) {
+export function StreakPill({ weeks }: { weeks: number }) {
   if (weeks <= 0) return null
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full font-bold shrink-0 ${size === 'sm' ? 'px-2.5 py-1 text-[13px]' : 'px-3.5 py-2 text-sm'}`}
-      style={{ backgroundColor: 'rgba(251,191,36,0.15)', color: '#fbbf24' }}
+    <span className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full font-bold text-sm shrink-0 whitespace-nowrap"
+      style={{ backgroundColor: 'rgba(251,191,36,0.14)', color: '#fcd34d' }}
       aria-label={`Streak: ${weeks} ${weeks === 1 ? 'week' : 'weeks'}`}>
-      <FlameIcon size={size === 'sm' ? 13 : 15} /> {weeks} {weeks === 1 ? 'week' : 'weeks'}
+      <FlameIcon size={15} /> {weeks} {weeks === 1 ? 'week' : 'weeks'}
     </span>
   )
 }
@@ -46,7 +46,7 @@ export function WeekCard({ sessions, schedule, workouts, now, onDay }: Props) {
   }
 
   return (
-    <div className="rounded-3xl px-4 pt-4 pb-3" style={{ backgroundColor: '#1b1b25', border: '1px solid rgba(255,255,255,0.06)' }}>
+    <div className="rounded-3xl px-4 pt-4 pb-2" style={{ backgroundColor: '#1b1b25', border: '1px solid rgba(255,255,255,0.06)' }}>
       <div className="flex items-baseline justify-between px-1">
         <p className="text-white font-bold text-base">This week</p>
         {progress.planned > 0 && (
@@ -66,7 +66,7 @@ export function WeekCard({ sessions, schedule, workouts, now, onDay }: Props) {
                 backgroundColor: d.status === 'done' ? c : 'transparent',
                 border: d.status === 'done' || d.status === 'rest' ? 'none'
                   : d.status === 'missed' ? `2px dashed ${c ?? 'rgba(255,255,255,0.4)'}`
-                  : d.status === 'today' ? `2.5px solid ${c ?? '#ffffff'}`
+                  : d.status === 'today' ? `3px solid ${c ?? '#ffffff'}`
                   : d.status === 'pending' ? `2px solid ${c}`
                   : '2px solid rgba(255,255,255,0.18)',
               }}>
@@ -79,7 +79,6 @@ export function WeekCard({ sessions, schedule, workouts, now, onDay }: Props) {
           )
         })}
       </div>
-      <p className="text-white/60 text-xs text-center mt-1.5">Tap a day to plan it</p>
     </div>
   )
 }
