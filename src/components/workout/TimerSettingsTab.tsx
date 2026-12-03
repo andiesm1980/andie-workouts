@@ -21,6 +21,17 @@ function Row({ label, children }: { label: React.ReactNode; children: React.Reac
   )
 }
 
+// 44×26 track inside a 44px-tall hit area
+function Switch({ on, color, label, onChange }: { on: boolean; color: string; label: string; onChange: (v: boolean) => void }) {
+  return (
+    <button onClick={() => onChange(!on)} role="switch" aria-checked={on} aria-label={label}
+      className="relative shrink-0 flex items-center -my-2" style={{ width: 44, height: 44 }}>
+      <span className="absolute inset-x-0 rounded-full transition-colors duration-200" style={{ height: 26, top: 9, backgroundColor: on ? color : 'rgba(255,255,255,0.12)' }} />
+      <span className="absolute rounded-full transition-all duration-200" style={{ width: 20, height: 20, top: 12, backgroundColor: '#fff', left: on ? 21 : 3 }} />
+    </button>
+  )
+}
+
 export function TimerSettingsTab({ workout, onChange }: Props) {
   const [setsEnabled, setSetsEnabled] = useState(
     (workout.rounds || 1) > 1 || (workout.cycleBreak || 0) > 0
@@ -187,26 +198,19 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
           </span>
         </span>
       }>
-        <button
-          onClick={() => onChange({ autoStart: !workout.autoStart })}
-          className="relative shrink-0 transition-colors"
-          style={{ width: 44, height: 26 }}
-          role="switch"
-          aria-checked={!!workout.autoStart}
-        >
-          <div
-            className="absolute inset-0 rounded-full transition-colors duration-200"
-            style={{ backgroundColor: workout.autoStart ? activeAccent : 'rgba(255,255,255,0.12)' }}
-          />
-          <div
-            className="absolute top-[3px] rounded-full transition-transform duration-200"
-            style={{
-              width: 20, height: 20,
-              backgroundColor: '#fff',
-              left: workout.autoStart ? 21 : 3,
-            }}
-          />
-        </button>
+        <Switch on={!!workout.autoStart} color={activeAccent} label="Auto-start" onChange={(v) => onChange({ autoStart: v })} />
+      </Row>
+
+      {/* Done with a watch or treadmill: Today card offers "Mark as done" instead of only the timer */}
+      <Row label={
+        <span>
+          Track outside the app
+          <span className="block text-xs font-normal mt-0.5" style={{ color: 'rgba(255,255,255,0.6)' }}>
+            Mark it as done after using your watch or treadmill
+          </span>
+        </span>
+      }>
+        <Switch on={!!workout.trackOutside} color={activeAccent} label="Track outside the app" onChange={(v) => onChange({ trackOutside: v })} />
       </Row>
     </div>
   )

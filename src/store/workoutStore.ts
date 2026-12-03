@@ -139,6 +139,7 @@ interface WorkoutStore {
   deleteWorkout: (id: string) => void
   recordSession: (session: Omit<CompletedSession, 'id'> & { id?: string }) => void
   updateSession: (id: string, updates: Partial<CompletedSession>) => void
+  deleteSession: (id: string) => void
   clearHistory: () => void
   setSessions: (sessions: CompletedSession[]) => void
   setSoundEnabled: (v: boolean) => void
@@ -192,10 +193,15 @@ export const useWorkoutStore = create<WorkoutStore>()(
         })),
       recordSession: (session) =>
         set((state) => ({
-          sessions: [{ ...session, id: session.id ?? crypto.randomUUID() }, ...state.sessions].slice(0, 100),
+          // Kept newest first; a manual session can be back-dated to earlier this week
+          sessions: [{ ...session, id: session.id ?? crypto.randomUUID() }, ...state.sessions]
+            .sort((a, b) => b.date - a.date)
+            .slice(0, 100),
         })),
       updateSession: (id, updates) =>
         set((state) => ({ sessions: state.sessions.map((s) => (s.id === id ? { ...s, ...updates } : s)) })),
+      deleteSession: (id) =>
+        set((state) => ({ sessions: state.sessions.filter((s) => s.id !== id) })),
       clearHistory: () => set({ sessions: [] }),
       setSessions: (sessions) => set({ sessions }),
       setSoundEnabled: (v) => set({ soundEnabled: v }),

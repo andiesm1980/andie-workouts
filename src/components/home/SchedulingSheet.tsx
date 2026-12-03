@@ -1,6 +1,8 @@
 'use client'
 
 import { useWorkoutStore } from '@/store/workoutStore'
+import type { Workout } from '@/types/workout'
+import { accentText } from '@/lib/workoutUtils'
 
 const DAYS = [
   { key: 'mon', label: 'Mon' },
@@ -15,9 +17,10 @@ const DAYS = [
 interface Props {
   day: string | null
   onClose: () => void
+  markDone?: { workout: Workout; onMark: () => void } // offered for a planned day that was missed
 }
 
-export function SchedulingSheet({ day, onClose }: Props) {
+export function SchedulingSheet({ day, onClose, markDone }: Props) {
   const { workouts, schedule, setScheduleDay } = useWorkoutStore()
 
   if (!day) return null
@@ -36,6 +39,18 @@ export function SchedulingSheet({ day, onClose }: Props) {
         <p className="text-white/50 text-xs font-semibold tracking-widest uppercase mb-3 px-2">
           {DAYS.find((d) => d.key === day)?.label} workout
         </p>
+        {markDone && (
+          <div className="px-2 mb-4">
+            <p className="text-white/75 text-sm mb-2">{markDone.workout.name} wasn&apos;t logged that day.</p>
+            <button onClick={markDone.onMark}
+              className="w-full rounded-2xl font-bold text-base flex items-center justify-center gap-2.5 transition-transform active:scale-[0.98]"
+              style={{ height: 56, backgroundColor: markDone.workout.accentColor ?? '#f0407a', color: accentText(markDone.workout.accentColor ?? '#f0407a') }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+              Mark as done
+            </button>
+            <p className="text-white/60 text-xs font-semibold tracking-widest uppercase mt-5">Or change the plan</p>
+          </div>
+        )}
         <div className="overflow-y-auto flex-1">
           {schedule[day] && (
             <button

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import type { CompletedSession, Workout } from '@/types/workout'
-import { computeTotalTime, computeWarmupTime } from '@/lib/workoutUtils'
+import { accentText, computeTotalTime, computeWarmupTime } from '@/lib/workoutUtils'
 import {
   computeBestStreak, computeWeeklyStreak, dayOfWeek, dayStart, sessionDays,
   weekDays, weekProgress, weekStart, DAY_KEYS, REST, plannedDays, weekThreshold,
@@ -59,9 +59,10 @@ interface Props {
   workouts: Workout[]
   now: number
   onOpenWorkout: (id: string) => void
+  onMarkDone: (workoutId: string) => void // workouts tracked outside the app
 }
 
-export function Dashboard({ sessions, schedule, workouts, now, onOpenWorkout }: Props) {
+export function Dashboard({ sessions, schedule, workouts, now, onOpenWorkout, onMarkDone }: Props) {
   const [hoverBar, setHoverBar] = useState<number | null>(null)
 
   const data = useMemo(() => {
@@ -273,10 +274,11 @@ export function Dashboard({ sessions, schedule, workouts, now, onOpenWorkout }: 
               const w = workoutOf(d.workoutId)
               const accent = w?.accentColor ?? '#f0407a'
               return (
-                <li key={d.key}>
+                <li key={d.key} className="flex items-center gap-2 rounded-2xl pr-2"
+                  style={{ backgroundColor: d.isToday ? `${accent}14` : 'rgba(255,255,255,0.04)', border: d.isToday && w ? `1.5px solid ${accent}` : '1.5px solid transparent' }}>
                   <button onClick={() => w && onOpenWorkout(w.id)} disabled={!w}
-                    className="w-full flex items-center gap-4 rounded-2xl px-4 text-left transition-colors enabled:hover:bg-white/5"
-                    style={{ minHeight: 56, backgroundColor: d.isToday ? `${accent}14` : 'rgba(255,255,255,0.04)', border: d.isToday && w ? `1.5px solid ${accent}` : '1.5px solid transparent' }}>
+                    className="flex-1 min-w-0 flex items-center gap-4 rounded-2xl px-4 text-left transition-colors enabled:hover:bg-white/5"
+                    style={{ minHeight: 56 }}>
                     <span className="w-12 text-sm font-bold" style={{ color: d.isToday ? '#fff' : 'rgba(255,255,255,0.7)' }}>{d.isToday ? 'Today' : DAY_ABBR[d.key]}</span>
                     {w ? (
                       <>
@@ -288,6 +290,14 @@ export function Dashboard({ sessions, schedule, workouts, now, onOpenWorkout }: 
                       <span className="flex-1 text-white/70 text-[15px]">{d.status === 'rest' || schedule[d.key] === REST ? 'Rest day' : d.done ? 'Trained' : 'Nothing planned'}</span>
                     )}
                   </button>
+                  {w?.trackOutside && d.isToday && !d.done && (
+                    <button onClick={() => onMarkDone(w.id)}
+                      className="shrink-0 flex items-center gap-1.5 px-4 rounded-full text-sm font-bold"
+                      style={{ minHeight: 44, backgroundColor: accent, color: accentText(accent) }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                      Mark as done
+                    </button>
+                  )}
                 </li>
               )
             })}
@@ -326,9 +336,17 @@ export function HistoryView({ sessions, workouts, onClear }: { sessions: Complet
                   <span className="flex items-center gap-2.5">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: w?.accentColor ?? 'rgba(255,255,255,0.4)' }} />
                     <span className="text-white text-[15px] font-medium">{s.workoutName}</span>
+                    {s.source === 'manual' && (
+                      <span className="text-xs font-semibold px-1.5 py-px rounded text-white/75" style={{ backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                        {s.trackedWith ? s.trackedWith[0].toUpperCase() + s.trackedWith.slice(1) : 'Marked done'}
+                      </span>
+                    )}
                   </span>
                 </td>
-                <td className="px-6 py-3.5 text-white/85 text-[15px] tabular-nums text-right">{hm(s.durationSeconds)}</td>
+                <td className="px-6 py-3.5 text-white/85 text-[15px] tabular-nums text-right">
+                  {s.durationSeconds > 0 ? hm(s.durationSeconds) : '—'}
+                  {s.distanceKm ? <span className="block text-white/60 text-xs">{s.distanceKm.toFixed(1)} km</span> : null}
+                </td>
                 <td className="px-6 py-3.5 text-white/85 text-[15px] tabular-nums text-right">{s.rounds ?? '—'}</td>
                 <td className="px-6 py-3.5 text-white/80 text-[15px]">{s.feeling ? FEELING_LABEL[s.feeling] : '—'}</td>
               </tr>

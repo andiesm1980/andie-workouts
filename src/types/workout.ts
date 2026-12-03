@@ -21,7 +21,15 @@ export interface CompletedSession {
   durationSeconds: number
   rounds?: number
   feeling?: Feeling // asked on the completion screen; absent in older sessions
+  // Sessions marked done without the timer (runs tracked on a watch or treadmill).
+  // Absent source = 'timer' (all older sessions). durationSeconds may be 0 when not entered.
+  source?: SessionSource
+  trackedWith?: TrackedWith
+  distanceKm?: number
 }
+
+export type SessionSource = 'timer' | 'manual'
+export type TrackedWith = 'watch' | 'treadmill' | 'other'
 
 export type Feeling = 'easy' | 'right' | 'hard'
 
@@ -60,6 +68,7 @@ export interface Workout {
   cooldown: number    // cool down (seconds)
   exerciseGroups: ExerciseGroup[]
   warmupBlock?: WarmupBlock // circuit workouts only
+  trackOutside?: boolean    // done with a watch/treadmill: Today card offers "Mark as done"
   autoStart?: boolean
   pinned?: boolean
   accentColor?: string

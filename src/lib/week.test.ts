@@ -110,3 +110,19 @@ test('a rest day today shows as rest, not as today', () => {
   const plan = { ...SIX, wed: '__rest__' }
   assert.equal(weekDays([], plan, TODAY)[2].status, 'rest')
 })
+
+test('manual sessions (marked done, no timer) count exactly like timer ones', () => {
+  // Last week: 3 timer workouts + 2 runs marked done by hand (one without any details)
+  const timer = week(W1, [0, 2, 4]).map((s) => ({ ...s, durationSeconds: 2400 }))
+  const manual = [
+    { ...week(W1, [1])[0], durationSeconds: 2100, source: 'manual' as const, trackedWith: 'watch' as const, distanceKm: 5 },
+    { ...week(W1, [3])[0], durationSeconds: 0, source: 'manual' as const },
+  ]
+  const thisWeek = week(W0, [0])
+  assert.equal(computeWeeklyStreak([...timer, ...thisWeek], SIX, TODAY), 0) // 3 of 6: short
+  assert.equal(computeWeeklyStreak([...timer, ...manual, ...thisWeek], SIX, TODAY), 1) // 5 of 6: met
+  // And they show up in "X of Y done" for the current week
+  const tue = { ...week(W0, [1])[0], durationSeconds: 0, source: 'manual' as const }
+  assert.equal(weekProgress([...thisWeek, tue], SIX, TODAY).done, 2)
+  assert.deepEqual(weekDays([...thisWeek, tue], SIX, TODAY).slice(0, 2).map((d) => d.status), ['done', 'done'])
+})

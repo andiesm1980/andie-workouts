@@ -19,8 +19,9 @@ import { ReminderBanner } from '@/components/reminders/ReminderBanner'
 import { useActiveReminders } from '@/hooks/useActiveReminders'
 import { pushPage } from '@/lib/nav'
 import { WeekCard, StreakPill } from '@/components/home/WeekCard'
+import { MarkDoneSheet } from '@/components/home/MarkDoneSheet'
 import { Dashboard, HistoryView } from '@/components/home/Dashboard'
-import { computeWeeklyStreak, dayStart, DAY_KEYS } from '@/lib/week'
+import { computeWeeklyStreak, dayStart, weekDays, DAY_KEYS } from '@/lib/week'
 
 const TYPE_COLOR: Record<string, string> = {
   hiit: '#f0407a',
@@ -49,6 +50,7 @@ function newRunWorkout(): Workout {
     id: generateId(),
     name: 'New Run',
     type: 'run',
+    trackOutside: true, // runs are usually tracked on a watch or treadmill
     workTime: 60,
     restTime: 0,
     intervals: 1,
@@ -95,7 +97,7 @@ const JS_TO_KEY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
 export default function HomePage() {
   const router = useRouter()
-  const { workouts, sessions, addWorkout, deleteWorkout, clearHistory, moveWorkout, reminderDays, lastBackupAt, reminderSnoozedAt, setLastBackupAt, setReminderSnoozedAt, schedule, setSchedule } = useWorkoutStore()
+  const { workouts, sessions, addWorkout, deleteWorkout, clearHistory, moveWorkout, reminderDays, lastBackupAt, reminderSnoozedAt, setLastBackupAt, setReminderSnoozedAt, schedule, setSchedule, setSessions, recordSession, deleteSession } = useWorkoutStore()
   const todayKey = JS_TO_KEY[new Date().getDay()]
 
   // Frozen per visit to the home screen; good enough for day-level stats
@@ -120,7 +122,10 @@ export default function HomePage() {
 
   const bests = useMemo(() => {
     const m = new Map<string, number>()
-    sessions.forEach(s => { const e = m.get(s.workoutId); if (!e || s.durationSeconds < e) m.set(s.workoutId, s.durationSeconds) })
+    sessions.forEach(s => {
+      if (s.source === 'manual' || s.durationSeconds <= 0) return // no timer → not comparable
+      const e = m.get(s.workoutId); if (!e || s.durationSeconds < e) m.set(s.workoutId, s.durationSeconds)
+    })
     return m
   }, [sessions])
 
@@ -148,6 +153,8 @@ export default function HomePage() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [showSearch, setShowSearch] = useState(false)
+  // "Mark as done" sheet for workouts tracked outside the app
+  const [markDone, setMarkDone] = useState<{ workoutId: string; date: number } | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // Desktop (≥1024px) top-level view; smaller screens always show the list
   const [tab, setTab] = useState<'dashboard' | 'workouts' | 'history'>('dashboard')
@@ -224,7 +231,7 @@ export default function HomePage() {
     const file = e.target.files?.[0]
     if (!file) return
     try {
-      const { workouts: imported, schedule: importedPlan } = await parseImportFile(file)
+      const { workouts: imported, schedule: importedPlan, sessions: importedSessions } = await parseImportFile(file)
       const existingIds = new Set(workouts.map((w) => w.id))
       const existingNames = new Set(workouts.map((w) => w.name.trim().toLowerCase()))
       let count = 0
@@ -241,6 +248,12 @@ export default function HomePage() {
         const plan = Object.fromEntries(Object.entries(importedPlan).filter(([, id]) => id === '__rest__' || existingIds.has(id)))
         setSchedule(plan)
         planMsg = ' · weekly plan restored'
+      }
+      // Sessions merge by id so importing the same backup twice doesn't duplicate history
+      if (importedSessions?.length) {
+        const have = new Set(sessions.map((s) => s.id))
+        const fresh = importedSessions.filter((s) => s && s.id && !have.has(s.id))
+        if (fresh.length) setSessions([...sessions, ...fresh].sort((a, b) => b.date - a.date).slice(0, 100))
       }
       setImportMsg(`${count} workout${count !== 1 ? 's' : ''} imported${planMsg}`)
       setTimeout(() => setImportMsg(null), 3000)
@@ -362,7 +375,7 @@ export default function HomePage() {
                 : 'You haven\'t backed up yet'}
             </p>
             <button
-              onClick={() => { exportWorkouts(workouts, schedule); setLastBackupAt(Date.now()) }}
+              onClick={() => { exportWorkouts(workouts, schedule, sessions); setLastBackupAt(Date.now()) }}
               className="w-full min-h-11 rounded-xl text-sm font-semibold transition-all active:scale-95"
               style={{ backgroundColor: '#f0407a', color: '#fff' }}
             >
@@ -420,6 +433,63 @@ export default function HomePage() {
               if (!w) return null
               const accent = w.accentColor ?? '#f0407a'
               const doneToday = sessions.some(s => dayStart(s.date) === dayStart(now))
+              if (w.trackOutside) {
+                const todays = sessions.filter(s => s.workoutId === w.id && dayStart(s.date) === dayStart(now))
+                const manual = todays.find(s => s.source === 'manual')
+                const done = todays.length > 0
+                const details = manual ? [
+                  manual.durationSeconds > 0 ? `${Math.round(manual.durationSeconds / 60)} min` : null,
+                  manual.distanceKm ? `${manual.distanceKm.toFixed(1)} km` : null,
+                  manual.trackedWith ? manual.trackedWith[0].toUpperCase() + manual.trackedWith.slice(1) : null,
+                ].filter(Boolean).join(' · ') : ''
+                return (
+                  <div className="rounded-3xl p-5 mb-5" style={{ backgroundColor: `${accent}14`, border: `1px solid ${accent}45` }}>
+                    <p className="text-[13px] font-bold tracking-widest uppercase" style={{ color: accent }}>
+                      {planned ? 'Today' : 'Suggested for today'}
+                    </p>
+                    <button onClick={() => handleSelect(w.id)} className="block text-left text-white text-[22px] font-bold leading-tight mt-1 min-h-8" aria-label={`Open ${w.name}`}>{w.name}</button>
+                    <p className="flex items-center gap-2 text-white/75 text-[15px] mt-1">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="6" y="6" width="12" height="12" rx="3" /><path d="M9 6l.5-3h5L15 6M9 18l.5 3h5l.5-3M12 10v2l1.5 1" />
+                      </svg>
+                      {done && details ? details : 'Tracked on your watch or treadmill'}
+                    </p>
+                    {done ? (
+                      <>
+                        <div className="w-full mt-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2.5"
+                          style={{ height: 56, backgroundColor: `${accent}26`, color: accent }} role="status">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                          Done
+                        </div>
+                        {manual && (
+                          <button onClick={() => deleteSession(manual.id)}
+                            className="w-full mt-1 text-white/80 font-semibold text-[15px]" style={{ minHeight: 44 }}>
+                            Undo
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => setMarkDone({ workoutId: w.id, date: dayStart(now) })}
+                          className="w-full mt-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2.5 transition-transform active:scale-[0.98]"
+                          style={{ height: 56, backgroundColor: accent, color: accentText(accent) }}
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                          Mark as done
+                        </button>
+                        <button
+                          onClick={() => pushPage(router, `/timer/${w.id}`)}
+                          className="w-full mt-1 flex items-center justify-center gap-2 text-white/85 font-semibold text-[15px]" style={{ minHeight: 44 }}
+                        >
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5l13 7.5-13 7.5v-15z" /></svg>
+                          Use the timer instead
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )
+              }
               const exCount = (w.exerciseGroups ?? []).reduce((n, g) => n + (g.exercises?.length ?? 0), 0)
               const mins = Math.round((computeTotalTime(w) + computeWarmupTime(w)) / 60)
               const meta = [w.type === 'hiit' ? 'HIIT' : w.type === 'run' ? 'Run' : 'Circuit', w.type === 'circuit' && exCount ? `${exCount} exercises` : null, `${mins} min`].filter(Boolean).join(' · ')
@@ -568,7 +638,8 @@ export default function HomePage() {
                         {isPR && (
                           <span className="text-xs font-bold px-1.5 py-px rounded" style={{ backgroundColor: 'rgba(251,191,36,0.18)', color: '#fbbf24' }}>PR</span>
                         )}
-                        <span className="text-white/60 text-sm tabular-nums">{fmtDuration(s.durationSeconds)}</span>
+                        {s.distanceKm ? <span className="text-white/60 text-sm tabular-nums">{s.distanceKm.toFixed(1)} km</span> : null}
+                        <span className="text-white/60 text-sm tabular-nums">{s.durationSeconds > 0 ? fmtDuration(s.durationSeconds) : s.source === 'manual' ? 'Done' : fmtDuration(0)}</span>
                         {s.rounds && <span className="text-white/60 text-xs">·</span>}
                         {s.rounds && <span className="text-white/60 text-xs">{s.rounds}r</span>}
                       </div>
@@ -636,7 +707,8 @@ export default function HomePage() {
       {tab === 'dashboard' && (
         <div className="hidden lg:block flex-1 overflow-y-auto px-10">
           <div className="max-w-[1440px] mx-auto">
-            <Dashboard sessions={sessions} schedule={schedule} workouts={workouts} now={now} onOpenWorkout={openFromDashboard} />
+            <Dashboard sessions={sessions} schedule={schedule} workouts={workouts} now={now} onOpenWorkout={openFromDashboard}
+              onMarkDone={(id) => setMarkDone({ workoutId: id, date: dayStart(now) })} />
           </div>
         </div>
       )}
@@ -757,7 +829,7 @@ export default function HomePage() {
       <OverflowSheet
         isOpen={showOverflow}
         onClose={() => setShowOverflow(false)}
-        onExport={() => { exportWorkouts(workouts, schedule); setLastBackupAt(Date.now()); setShowOverflow(false) }}
+        onExport={() => { exportWorkouts(workouts, schedule, sessions); setLastBackupAt(Date.now()); setShowOverflow(false) }}
         onImport={() => { importInputRef.current?.click(); setShowOverflow(false) }}
         onDeduplicate={handleDeduplicate}
         onSettings={() => { setShowOverflow(false); setShowSettings(true) }}
@@ -772,7 +844,32 @@ export default function HomePage() {
 
       <TypePickerSheet isOpen={showPicker} onClose={() => setShowPicker(false)} onCreate={handleCreate} />
 
-      <SchedulingSheet day={schedulingDay} onClose={() => setSchedulingDay(null)} />
+      {(() => {
+        // A planned day earlier this week with nothing logged can be marked done from its sheet
+        const d = schedulingDay ? weekDays(sessions, schedule, now).find((x) => x.key === schedulingDay) : undefined
+        const w = d?.status === 'missed' ? workouts.find((x) => x.id === d.workoutId) : undefined
+        return (
+          <SchedulingSheet
+            day={schedulingDay}
+            onClose={() => setSchedulingDay(null)}
+            markDone={w && d ? { workout: w, onMark: () => { setSchedulingDay(null); setMarkDone({ workoutId: w.id, date: d.date }) } } : undefined}
+          />
+        )
+      })()}
+
+      {(() => {
+        const w = markDone ? workouts.find((x) => x.id === markDone.workoutId) : undefined
+        return w && markDone ? (
+          <MarkDoneSheet
+            workout={w}
+            date={markDone.date}
+            now={now}
+            sessions={sessions}
+            onSave={(session) => { recordSession(session); setMarkDone(null) }}
+            onClose={() => setMarkDone(null)}
+          />
+        ) : null
+      })()}
     </div>
   )
 }
