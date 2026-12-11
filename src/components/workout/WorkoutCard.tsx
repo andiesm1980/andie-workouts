@@ -176,7 +176,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
           <div className="flex-1 min-w-0">
             {/* Name row */}
             <div className="flex items-center gap-1.5 min-w-0">
-              <p className="text-white font-semibold text-[17px] truncate leading-snug">{workout.name}</p>
+              <p className="text-white font-semibold text-[17px] leading-snug line-clamp-2 break-words">{workout.name}</p>
               {workout.pinned && (
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="#fbbf24" stroke="none" className="shrink-0 mb-0.5">
                   <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
@@ -185,7 +185,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
             </div>
 
             {/* Detail row */}
-            <div className="flex items-center gap-2 mt-1 min-w-0">
+            <div className="flex items-start gap-2 mt-1 min-w-0">
               {/* Planned day(s) */}
               <span
                 className="text-xs font-bold px-1.5 py-px rounded shrink-0 tracking-wide"
@@ -196,18 +196,18 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
 
               {/* Desktop-only detail text */}
               {workout.type === 'hiit' && (
-                <span className="hidden sm:inline text-[14px] truncate" style={{ color: '#b9b9c4' }}>
+                <span className="hidden sm:inline text-[14px] leading-snug line-clamp-2" style={{ color: '#b9b9c4' }}>
                   {workout.rounds} rounds · {workout.workTime}s / {workout.restTime}s
                 </span>
               )}
               {workout.type !== 'hiit' && exCount !== null && exCount > 0 && (
-                <span className="hidden sm:inline text-[14px] truncate" style={{ color: '#b9b9c4' }}>
+                <span className="hidden sm:inline text-[14px] leading-snug line-clamp-2" style={{ color: '#b9b9c4' }}>
                   {exCount} {countWord}{exCount !== 1 ? 's' : ''}
                 </span>
               )}
 
               {/* Mobile-only: exercises · duration in one muted string */}
-              <span className="sm:hidden text-[14px] truncate" style={{ color: '#b9b9c4' }}>
+              <span className="sm:hidden text-[14px] leading-snug line-clamp-2" style={{ color: '#b9b9c4' }}>
                 {workout.type === 'hiit'
                   ? `${workout.rounds} rounds · ${workout.workTime}s / ${workout.restTime}s · ${formatDuration(total)}`
                   : exCount !== null && exCount > 0

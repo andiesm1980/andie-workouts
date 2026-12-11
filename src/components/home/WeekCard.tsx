@@ -45,24 +45,24 @@ export function WeekCard({ sessions, schedule, workouts, now, onDay }: Props) {
     return `${NAME[d.key]}: ${what}${state ? `, ${state}` : ''}. Tap to plan.`
   }
 
+  // Circles drop to 24px when the card is under 320px wide (304px inside its 8px padding)
   return (
-    <div className="rounded-3xl px-4 pt-4 pb-2" style={{ backgroundColor: '#1b1b25', border: '1px solid rgba(255,255,255,0.06)' }}>
-      <div className="flex items-baseline justify-between px-1">
+    <div className="@container rounded-3xl px-2 pt-4 pb-2" style={{ backgroundColor: '#1b1b25', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div className="flex items-baseline justify-between px-3">
         <p className="text-white font-bold text-base">This week</p>
         {progress.planned > 0 && (
           <p className="text-white/70 text-sm"><span className="text-white font-bold">{progress.done}</span> of {progress.planned} done</p>
         )}
       </div>
-      <div className="flex justify-between mt-3">
+      <div className="flex gap-0.5 mt-3">
         {days.map((d) => {
           const c = d.status === 'done' ? accentOf(doneWorkout(d)) ?? '#ffffff' : accentOf(d.workoutId)
           return (
             <button key={d.key} onClick={() => onDay(d.key)} aria-label={describe(d)}
-              className="flex flex-col items-center justify-center gap-2 rounded-2xl transition-colors active:bg-white/10"
-              style={{ minWidth: 44, minHeight: 64, backgroundColor: d.isToday ? 'rgba(255,255,255,0.08)' : 'transparent' }}>
+              className="flex-[1_1_0] min-w-0 h-16 flex flex-col items-center justify-center gap-2 rounded-2xl transition-colors active:bg-white/10"
+              style={{ backgroundColor: d.isToday ? 'rgba(255,255,255,0.08)' : 'transparent' }}>
               <span className="text-[13px] font-bold" style={{ color: d.isToday ? '#fff' : 'rgba(255,255,255,0.7)' }}>{LETTER[d.key]}</span>
-              <span className="flex items-center justify-center rounded-full" style={{
-                width: 28, height: 28,
+              <span className="flex items-center justify-center rounded-full shrink-0 w-[26px] h-[26px] @max-[303px]:w-6 @max-[303px]:h-6" style={{
                 backgroundColor: d.status === 'done' ? c : 'transparent',
                 border: d.status === 'done' || d.status === 'rest' ? 'none'
                   : d.status === 'missed' ? `2px dashed ${c ?? 'rgba(255,255,255,0.4)'}`

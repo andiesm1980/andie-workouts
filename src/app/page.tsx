@@ -360,26 +360,26 @@ export default function HomePage() {
 
         {/* Backup reminder banner */}
         {reminderDue && (
-          <div className="mb-3 rounded-2xl px-4 py-3" style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <div className="flex items-start justify-between gap-2 mb-2">
-              <p className="text-white/80 text-sm font-medium leading-snug">Time to back up your workouts</p>
-              <button onClick={() => setReminderSnoozedAt(Date.now())} aria-label="Dismiss backup reminder" className="w-11 h-11 -mr-3 -mt-3 flex items-center justify-center text-white/60 hover:text-white/85 shrink-0">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-            <p className="text-white/60 text-xs mb-3">
+          <div className="mb-3 flex items-center gap-2.5 rounded-2xl pl-3.5 min-h-14" style={{ backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z" />
+            </svg>
+            <p className="flex-1 min-w-0 text-white/85 text-sm leading-snug">
               {lastBackupAt > 0
-                ? `Last backup ${Math.floor((Date.now() - lastBackupAt) / 86_400_000)} days ago`
-                : 'You haven\'t backed up yet'}
+                ? `Back up — last one ${Math.floor((Date.now() - lastBackupAt) / 86_400_000)} days ago`
+                : 'Back up — none yet'}
             </p>
             <button
               onClick={() => { exportWorkouts(workouts, schedule, sessions); setLastBackupAt(Date.now()) }}
-              className="w-full min-h-11 rounded-xl text-sm font-semibold transition-all active:scale-95"
+              className="shrink-0 h-9 px-4 rounded-full text-sm font-semibold transition-all active:scale-95"
               style={{ backgroundColor: '#f0407a', color: '#fff' }}
             >
-              Back up now
+              Back up
+            </button>
+            <button onClick={() => setReminderSnoozedAt(Date.now())} aria-label="Dismiss backup reminder" className="w-11 h-11 shrink-0 flex items-center justify-center text-white/60 hover:text-white/85">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
             </button>
           </div>
         )}
