@@ -20,6 +20,7 @@ import { useActiveReminders } from '@/hooks/useActiveReminders'
 import { pushPage } from '@/lib/nav'
 import { WeekCard, StreakPill } from '@/components/home/WeekCard'
 import { MarkDoneSheet } from '@/components/home/MarkDoneSheet'
+import { hasRepsExercises } from '@/lib/exerciseModel'
 import { Dashboard, HistoryView } from '@/components/home/Dashboard'
 import { computeWeeklyStreak, dayStart, weekDays, DAY_KEYS } from '@/lib/week'
 
@@ -492,7 +493,7 @@ export default function HomePage() {
               }
               const exCount = (w.exerciseGroups ?? []).reduce((n, g) => n + (g.exercises?.length ?? 0), 0)
               const mins = Math.round((computeTotalTime(w) + computeWarmupTime(w)) / 60)
-              const meta = [TYPE_LABEL[w.type], w.type === 'circuit' && exCount ? `${exCount} exercises` : null, `${mins} min`].filter(Boolean).join(' · ')
+              const meta = [TYPE_LABEL[w.type], w.type === 'circuit' && exCount ? `${exCount} exercises` : null, hasRepsExercises(w) ? null : `${mins} min`].filter(Boolean).join(' · ')
               return (
                 <div
                   onClick={() => handleSelect(w.id)}

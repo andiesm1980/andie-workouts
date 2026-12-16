@@ -10,6 +10,7 @@ import { haptic } from '@/lib/haptics'
 import { useWorkoutStore } from '@/store/workoutStore'
 import type { Workout } from '@/types/workout'
 import { goHome } from '@/lib/nav'
+import { roundValues } from '@/lib/exerciseModel'
 import { buildPlayerModel, describeExercise, fmtClock, phaseColor, phaseLabel, segExercise, workColor, PHASE_COLOR, type PlayerSegment } from '@/lib/playerModel'
 import { CompletionScreen } from './CompletionScreen'
 import { CloseIcon, SoundIcon, PrevIcon, NextIcon, PlayIcon, PauseIcon, CheckIcon, FullscreenIcon } from './icons'
@@ -88,13 +89,15 @@ export function TimerDisplay({ workout }: Props) {
   // Session totals: the warm-up is reported on top of the workout time, unless skipped
   const warmupDur = warmupSkipped ? 0 : segs.reduce((s, x) => s + (x.warmup ? x.duration : 0), 0)
   const mainDur = segs.reduce((s, x) => s + (x.warmup ? 0 : x.duration), 0)
+  // With rep-based exercises the plan has no fixed length: use the time actually spent
+  const sessionSeconds = timer.hasOpen ? timer.activeSeconds : mainDur + warmupDur
 
   useEffect(() => {
     if (timer.isComplete && !sessionIdRef.current) {
       const id = crypto.randomUUID()
       sessionIdRef.current = id
       setSessionId(id)
-      recordSession({ id, workoutId: workout.id, workoutName: workout.name, date: Date.now(), durationSeconds: mainDur + warmupDur, rounds: workout.rounds })
+      recordSession({ id, workoutId: workout.id, workoutName: workout.name, date: Date.now(), durationSeconds: sessionSeconds, rounds: workout.rounds })
     }
   }, [timer.isComplete]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -143,7 +146,7 @@ export function TimerDisplay({ workout }: Props) {
       <CompletionScreen
         workout={workout}
         sessionId={sessionId}
-        totalSeconds={mainDur + warmupDur}
+        totalSeconds={sessionSeconds}
         exercises={exercises}
         exercisesLabel={isRun ? 'blocks' : workout.type === 'hiit' ? 'intervals' : 'exercises'}
         rounds={workout.rounds}
@@ -156,7 +159,8 @@ export function TimerDisplay({ workout }: Props) {
   // ── What's on screen ────────────────────────────────────────────────────
   const color = phaseColor(workout, seg)
   const label = phaseLabel(workout, seg)
-  const progress = timer.totalTime > 0 ? 1 - timer.timeRemaining / timer.totalTime : 0
+  // Rep-based exercises have no end: no fill (timeRemaining holds the elapsed time there)
+  const progress = timer.isOpen ? 0 : timer.totalTime > 0 ? 1 - timer.timeRemaining / timer.totalTime : 0
   const left = timer.timeRemaining + segs.slice(idx + 1).reduce((s, x) => s + x.duration, 0)
   const roundsOf = (s: PlayerSegment) => s.warmup ? (workout.warmupBlock?.rounds ?? 1)
     : workout.type === 'hiit' ? workout.rounds
@@ -170,13 +174,33 @@ export function TimerDisplay({ workout }: Props) {
   // HIIT intervals have no exercise names: "Work" with the interval as the detail
   const title = seg?.phase === 'cooldown' ? 'Cool down' : workout.type === 'hiit' ? 'Work' : text.title
   // One detail line under the name: reps ("8–10 reps", "15 per side"), "Left leg", a pace, or the HIIT interval
+  // Workout Builder: what this round asks for (reps or time, weight)
+  const builderValues = (s: PlayerSegment | undefined) => {
+    if (workout.type !== 'circuit' || !s || s.phase !== 'work' || s.warmup) return undefined
+    const ex = segExercise(workout, s)
+    return ex ? roundValues(ex, s.round, workout.workTime) : undefined
+  }
+  const kg = (w: number | undefined) => (w === undefined ? undefined : `${w} kg`)
+  // "10 reps · 15 kg" for a rep-based exercise; just the time otherwise
+  const amount = (s: PlayerSegment) => {
+    const v = builderValues(s)
+    return v?.mode === 'reps' ? `${v.reps} reps` : fmtClock(s.duration)
+  }
+  const cur = builderValues(seg)
   const detail = workout.type === 'hiit' && model.blockSize > 0 ? `Interval ${model.position} of ${model.blockSize}`
-    : text.reps ? `${text.reps.count} ${text.reps.unit}`
-    : text.detail
+    : cur?.mode === 'reps' ? [`${cur.reps} reps`, kg(cur.weight)].filter(Boolean).join(' · ')
+    : [text.reps ? `${text.reps.count} ${text.reps.unit}` : text.detail, kg(cur?.weight)].filter(Boolean).join(' · ') || undefined
   const next = segs[idx + 1]
   const nextText = next ? (next.phase === 'work' ? describeExercise(next.label, segExercise(workout, next), isRun).title : phaseLabel(workout, next)) : 'Finish'
   const counter = model.blockSize > 0 ? `${model.position} of ${model.blockSize}${model.rounds > 1 ? ` · Round ${model.round}/${model.rounds}` : ''}` : ''
   const upNextColor = workColor(workout, focus)
+  const focusVals = builderValues(focus)
+  const upNextDetail = focus ? (focusVals?.mode === 'reps'
+    ? [`${focusVals.reps} reps`, kg(focusVals.weight)]
+    : [text.reps ? `${text.reps.count} ${text.reps.unit}` : text.detail, kg(focusVals?.weight), fmtClock(focus.duration)]
+  ).filter(Boolean).join(' · ') : ''
+  // Header: time left, or time spent when rep-based exercises make the end open
+  const timeStatus = timer.hasOpen ? `${fmtClock(timer.activeSeconds)} elapsed` : `${fmtClock(left)} left`
   const blockWord = isRun ? 'block' : 'superset'
   const canSkipBlock = hasGroups && !timer.isWarmup && (seg?.phase === 'work' || seg?.phase === 'rest')
   const playIcon = timer.isRunning ? <PauseIcon size={30} color="#0a0a14" /> : <PlayIcon size={30} color="#0a0a14" />
@@ -193,7 +217,7 @@ export function TimerDisplay({ workout }: Props) {
     <div className="flex items-center gap-3 rounded-2xl px-5" style={{ minHeight: 60, backgroundColor: 'rgba(0,0,0,0.28)' }}>
       <span className="text-white/70 text-[13px] font-bold tracking-widest uppercase">Next</span>
       <span className="flex-1 min-w-0 truncate text-white font-bold" style={{ fontSize: 19 }}>{nextText}</span>
-      {next && <span className="text-white/80 font-semibold tabular-nums" style={{ fontSize: 19 }}>{fmtClock(next.duration)}</span>}
+      {next && <span className="text-white/80 font-semibold tabular-nums" style={{ fontSize: 19 }}>{amount(next)}</span>}
     </div>
   )
 
@@ -214,7 +238,7 @@ export function TimerDisplay({ workout }: Props) {
         {roundBtn(48, () => setShowQuitConfirm(true), 'Close workout', <CloseIcon size={20} />)}
         <div className="flex-1 min-w-0 text-center">
           <p className="text-white/70 text-[13px] font-semibold truncate">{workout.name}</p>
-          <p className="text-white font-bold text-[15px] tabular-nums">{fmtClock(left)} left</p>
+          <p className="text-white font-bold text-[15px] tabular-nums">{timeStatus}</p>
         </div>
         {roundBtn(48, toggleSound, soundEnabled ? 'Mute sounds' : 'Unmute sounds', <SoundIcon on={soundEnabled} />)}
       </div>
@@ -269,7 +293,7 @@ export function TimerDisplay({ workout }: Props) {
           </p>
           <p className="text-white font-bold leading-tight mt-1 line-clamp-2" style={{ fontSize: 32 }}>{text.title}</p>
           <p className="font-bold mt-1" style={{ fontSize: 22, color: upNextColor }}>
-            {[text.reps ? `${text.reps.count} ${text.reps.unit}` : text.detail, fmtClock(focus.duration)].filter(Boolean).join(' · ')}
+            {upNextDetail}
           </p>
         </div>
       )}
@@ -286,6 +310,13 @@ export function TimerDisplay({ workout }: Props) {
     </div>
   )
 
+  const doneButton = timer.isOpen && (
+    <button onClick={handleAdvance} className="w-full rounded-full flex items-center justify-center gap-2.5 font-bold transition-transform active:scale-[0.98]"
+      style={{ height: 72, fontSize: 20, backgroundColor: color, color: '#0a0a14' }}>
+      Done <CheckIcon size={22} />
+    </button>
+  )
+
   const fillPct = layout === 'interlude' ? 18 : 24
 
   const mobile = (
@@ -298,6 +329,7 @@ export function TimerDisplay({ workout }: Props) {
         <div className="shrink-0 px-5 flex flex-col gap-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
           {(layout !== 'interlude' || timer.isWarmup) && secondaryLinks}
           {layout !== 'interlude' && nextCard}
+          {doneButton}
           {controls}
         </div>
       </div>
@@ -330,7 +362,7 @@ export function TimerDisplay({ workout }: Props) {
                 {done ? <CheckIcon size={15} color={workColor(workout, segs[st.idx])} /> : current ? <PlayIcon size={13} /> : null}
               </span>
               <span className={`flex-1 min-w-0 truncate text-[17px] ${current ? 'font-bold' : 'font-medium'} ${done ? 'line-through' : ''}`}>{stepTitle(st.idx)}</span>
-              <span className={`tabular-nums text-[17px] ${current ? 'font-bold' : ''}`}>{fmtClock(current ? timer.timeRemaining : st.duration)}</span>
+              <span className={`tabular-nums text-[17px] ${current ? 'font-bold' : ''}`}>{current ? fmtClock(timer.timeRemaining) : amount(segs[st.idx])}</span>
             </li>
           )
         })}
@@ -352,7 +384,7 @@ export function TimerDisplay({ workout }: Props) {
           </p>
           <p className="text-white font-bold leading-tight mt-1" style={{ fontSize: 'clamp(30px, 3vw, 44px)' }}>{text.title}</p>
           <p className="font-bold mt-1" style={{ fontSize: 'clamp(20px, 1.8vw, 28px)', color: upNextColor }}>
-            {[text.reps ? `${text.reps.count} ${text.reps.unit}` : text.detail, fmtClock(focus.duration)].filter(Boolean).join(' · ')}
+            {upNextDetail}
           </p>
         </div>
       )}
@@ -374,6 +406,7 @@ export function TimerDisplay({ workout }: Props) {
 
   const deskControls = (
     <div className="flex items-center gap-4">
+      {timer.isOpen && <div className="w-56">{doneButton}</div>}
       {roundBtn(72, handlePrev, 'Previous', <PrevIcon />)}
       {roundBtn(96, handleToggle, timer.isRunning ? 'Pause' : 'Play', playIcon, true)}
       {roundBtn(72, onNext, 'Next', <NextIcon />)}
@@ -388,7 +421,7 @@ export function TimerDisplay({ workout }: Props) {
         <div className="flex items-center gap-4">
           {roundBtn(48, () => setShowQuitConfirm(true), 'Close workout', <CloseIcon size={20} />)}
           <p className="flex-1 min-w-0 truncate text-white font-bold text-lg">{workout.name}</p>
-          <p className="text-white font-bold text-lg tabular-nums">{fmtClock(left)} left</p>
+          <p className="text-white font-bold text-lg tabular-nums">{timeStatus}</p>
           {roundBtn(48, toggleSound, soundEnabled ? 'Mute sounds' : 'Unmute sounds', <SoundIcon on={soundEnabled} />)}
           {roundBtn(48, toggleFullscreen, isFullscreen ? 'Exit full screen' : 'Full screen', <FullscreenIcon exit={isFullscreen} />)}
         </div>

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import type { Workout } from '@/types/workout'
 import { computeTotalTime, computeWarmupTime, formatDuration, formatWithWarmup, formatWarmup, WARMUP_COLOR, TYPE_LABEL } from '@/lib/workoutUtils'
+import { hasRepsExercises } from '@/lib/exerciseModel'
 
 const TYPE_COLOR: Record<string, string> = {
   hiit: '#f0407a',
@@ -25,6 +26,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
   const accent = workout.accentColor ?? TYPE_COLOR[workout.type]
   const total = computeTotalTime(workout)
   const warmupTime = computeWarmupTime(workout)
+  const untimed = hasRepsExercises(workout) // rep-based exercises: no exact duration
   const exCount = workout.type === 'circuit'
     ? (workout.exerciseGroups ?? []).flatMap((g) => g.exercises ?? []).length
     : workout.type === 'run'
@@ -211,8 +213,8 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
                 {workout.type === 'hiit'
                   ? `${workout.rounds} rounds · ${workout.workTime}s / ${workout.restTime}s · ${formatDuration(total)}`
                   : exCount !== null && exCount > 0
-                    ? `${exCount} ${countWord}${exCount !== 1 ? 's' : ''} · ${formatWithWarmup(total, warmupTime)}`
-                    : formatWithWarmup(total, warmupTime)}
+                    ? `${exCount} ${countWord}${exCount !== 1 ? 's' : ''}${untimed ? '' : ` · ${formatWithWarmup(total, warmupTime)}`}`
+                    : untimed ? '' : formatWithWarmup(total, warmupTime)}
               </span>
             </div>
           </div>
@@ -227,7 +229,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
 
           {/* Duration: desktop only */}
           <span className="hidden sm:inline text-white/60 text-sm tabular-nums shrink-0 min-w-[44px] text-right">
-            {formatDuration(total)}
+            {!untimed && formatDuration(total)}
             {warmupTime > 0 && (
               <span className="block text-xs leading-tight whitespace-nowrap" style={{ color: WARMUP_COLOR + 'b0' }}>
                 + {formatWarmup(warmupTime)}

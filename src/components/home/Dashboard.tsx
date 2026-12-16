@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import type { CompletedSession, Workout } from '@/types/workout'
 import { accentText, computeTotalTime, computeWarmupTime } from '@/lib/workoutUtils'
+import { hasRepsExercises } from '@/lib/exerciseModel'
 import {
   computeBestStreak, computeWeeklyStreak, dayOfWeek, dayStart, sessionDays,
   weekDays, weekProgress, weekStart, DAY_KEYS, REST, plannedDays, weekThreshold,
@@ -284,7 +285,7 @@ export function Dashboard({ sessions, schedule, workouts, now, onOpenWorkout, on
                       <>
                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: accent }} />
                         <span className={`flex-1 min-w-0 truncate text-[15px] font-semibold ${d.done ? 'text-white/70 line-through' : 'text-white'}`}>{w.name}</span>
-                        <span className="text-white/75 text-sm tabular-nums">{d.done ? 'Done' : `${estMin(w)} min`}</span>
+                        <span className="text-white/75 text-sm tabular-nums">{d.done ? 'Done' : hasRepsExercises(w) ? '' : `${estMin(w)} min`}</span>
                       </>
                     ) : (
                       <span className="flex-1 text-white/70 text-[15px]">{d.status === 'rest' || schedule[d.key] === REST ? 'Rest day' : d.done ? 'Trained' : 'Nothing planned'}</span>
