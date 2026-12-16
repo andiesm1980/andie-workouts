@@ -1,4 +1,5 @@
 import type { Workout, WorkoutType, Pace, Exercise, WarmupBlock, WarmupTemplate } from '@/types/workout'
+import { roundValues } from '@/lib/exerciseModel'
 
 // Names shown to the user; the internal ids (hiit, circuit, run) stay the same in stored data
 export const TYPE_LABEL: Record<WorkoutType, string> = { circuit: 'Workout Builder', hiit: 'Interval Timer', run: 'Run / Walk' }
@@ -77,26 +78,20 @@ export function computeTotalTime(workout: Workout): number {
     const perCycle = intervals * workout.workTime + (intervals - 1) * workout.restTime
     total += rounds * perCycle + (rounds - 1) * cycleBreak
   } else {
+    // Same walk as the timer's segments: per-round durations, rests, each superset's own break
     const groups = workout.exerciseGroups ?? []
     groups.forEach((group, gIdx) => {
       const exercises = group.exercises ?? []
-      const restTime = workout.restTime
-      const isLastGroup = gIdx === groups.length - 1
       const groupRounds = group.rounds ?? rounds
-      const workPerSet = exercises.reduce((sum, ex) => sum + (ex.workTime ?? workout.workTime), 0)
-      const allRests = exercises.reduce((sum, ex) => {
-        const r = ex.restTime ?? restTime
-        return sum + (r > 0 ? r : 0)
-      }, 0)
-      // Last set of last group only: no rest after the final exercise
-      const lastSetRests = exercises.slice(0, -1).reduce((sum, ex) => {
-        const r = ex.restTime ?? restTime
-        return sum + (r > 0 ? r : 0)
-      }, 0)
-
-      // Every group: last exercise of the last round gets no rest (BREAK or end follows directly)
-      const baseTime = (groupRounds - 1) * (workPerSet + allRests) + (workPerSet + lastSetRests)
-      total += isLastGroup ? baseTime : baseTime + cycleBreak
+      for (let set = 1; set <= groupRounds; set++) {
+        exercises.forEach((ex, exIdx) => {
+          total += workout.type === 'circuit' ? roundValues(ex, set, workout.workTime).duration : ex.workTime ?? workout.workTime
+          const last = set === groupRounds && exIdx === exercises.length - 1
+          const rest = ex.restTime ?? workout.restTime
+          if (!last && rest > 0) total += rest
+        })
+      }
+      if (gIdx < groups.length - 1) total += group.restAfter ?? cycleBreak
     })
   }
 

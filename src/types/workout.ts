@@ -11,6 +11,21 @@ export interface Exercise {
   pace?: Pace // run workouts only
   reps?: string // warm-up only: shown big while the timer runs, e.g. "15 per side"
   sets?: number // warm-up only: rounds this exercise takes part in (default: all)
+  // Workout Builder (circuit) only. All optional: an exercise without `mode` is timed.
+  mode?: ExerciseMode     // 'time' uses workTime; 'reps' uses repCount and waits for Done
+  repCount?: number       // target reps (positive integer)
+  weight?: number         // kg; undefined = not entered, 0 is a real value
+  perRound?: boolean      // different weight per round: values come from roundSets
+  roundSets?: RoundSet[]  // one entry per superset round when perRound is on
+}
+
+export type ExerciseMode = 'time' | 'reps'
+
+// One round of a perRound exercise; reps and duration are both kept so switching mode loses nothing
+export interface RoundSet {
+  weight?: number
+  reps?: number
+  duration?: number // seconds
 }
 
 export interface CompletedSession {
@@ -37,6 +52,7 @@ export interface ExerciseGroup {
   id: string
   exercises: Exercise[]
   rounds?: number  // overrides workout.rounds for this superset when set
+  restAfter?: number // rest before the next superset; overrides workout.cycleBreak when set
 }
 
 // Always played first, before Get ready; kept apart from exerciseGroups so it can't
@@ -69,6 +85,8 @@ export interface Workout {
   exerciseGroups: ExerciseGroup[]
   warmupBlock?: WarmupBlock // circuit workouts only
   trackOutside?: boolean    // done with a watch/treadmill: Today card offers "Mark as done"
+  defaultMode?: ExerciseMode // Workout Builder: how new exercises are measured (default time)
+  defaultReps?: number       // Workout Builder: reps for new exercises in reps mode (default 12)
   autoStart?: boolean
   pinned?: boolean
   accentColor?: string

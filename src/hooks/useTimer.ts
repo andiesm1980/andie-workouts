@@ -5,6 +5,7 @@ import type { Workout, Phase, Exercise } from '@/types/workout'
 import { scheduleCountdown, playPhaseStart, playComplete, speakText, stopSpeech, initAudio, logTiming } from '@/lib/audio'
 import { haptic } from '@/lib/haptics'
 import { usesGroups, notesWithSets, activeWarmup, warmupSteps } from '@/lib/workoutUtils'
+import { roundValues } from '@/lib/exerciseModel'
 
 interface Segment {
   phase: Exclude<Phase, 'idle' | 'complete'>
@@ -14,6 +15,9 @@ interface Segment {
   exerciseIndex: number
   groupIndex: number
   warmup?: boolean // part of the warm-up block (groupIndex is -1)
+  // Rep-based exercise: no countdown, the clock counts up and Done moves on.
+  // duration is only an estimate (the exercise's time) for overviews.
+  open?: boolean
 }
 
 // The exercise a segment plays, from the warm-up block or its superset
@@ -70,8 +74,10 @@ export function buildSegments(workout: Workout): Segment[] {
         for (let exIdx = 0; exIdx < exCount; exIdx++) {
           const ex = group.exercises[exIdx]
           const isLastEx = exIdx === exCount - 1
-          const workDur = ex.workTime ?? workout.workTime
-          segments.push({ phase: 'work', duration: workDur, label: ex.name, round: set, exerciseIndex: exIdx, groupIndex: gIdx })
+          // Workout Builder: time or reps, possibly different per round
+          const v = workout.type === 'circuit' ? roundValues(ex, set, workout.workTime) : undefined
+          const workDur = v ? v.duration : ex.workTime ?? workout.workTime
+          segments.push({ phase: 'work', duration: workDur, label: ex.name, round: set, exerciseIndex: exIdx, groupIndex: gIdx, ...(v?.mode === 'reps' ? { open: true } : {}) })
           if (!isLastEx || !isLastSet) {
             const restDur = ex.restTime ?? workout.restTime
             if (restDur > 0) {
@@ -80,9 +86,10 @@ export function buildSegments(workout: Workout): Segment[] {
           }
         }
       }
-      // Break once after all rounds are done, before the next group
-      if (!isLastGroup && cycleBreak > 0) {
-        segments.push({ phase: 'break', duration: cycleBreak, label: 'Break', round: groupRounds, exerciseIndex: 0, groupIndex: gIdx })
+      // Break once after all rounds are done, before the next group (each superset can set its own)
+      const groupBreak = group.restAfter ?? cycleBreak
+      if (!isLastGroup && groupBreak > 0) {
+        segments.push({ phase: 'break', duration: groupBreak, label: 'Break', round: groupRounds, exerciseIndex: 0, groupIndex: gIdx })
       }
     }
   }
@@ -93,6 +100,10 @@ export function buildSegments(workout: Workout): Segment[] {
 
   return segments
 }
+
+// For a rep-based (open) segment timeRemaining holds the seconds elapsed instead,
+// and endAtRef holds when that segment started
+const initialTime = (seg: Segment | undefined) => (seg?.open ? 0 : seg?.duration ?? 0)
 
 interface TimerState {
   segmentIndex: number
@@ -106,7 +117,7 @@ export function useTimer(workout: Workout) {
 
   const [state, setState] = useState<TimerState>({
     segmentIndex: 0,
-    timeRemaining: segments[0]?.duration ?? 0,
+    timeRemaining: initialTime(segments[0]),
     isRunning: false,
     isComplete: false,
   })
@@ -121,6 +132,21 @@ export function useTimer(workout: Workout) {
   const workoutRef = useRef(workout)
   workoutRef.current = workout
   const spokenNotesRef = useRef<Set<string>>(new Set())
+
+  // Time actually spent running (pauses excluded) — the real length of a workout with reps
+  const activeMsRef = useRef(0)
+  const runningSinceRef = useRef<number | null>(null)
+  const [activeSeconds, setActiveSeconds] = useState(0)
+  useEffect(() => {
+    const now = Date.now()
+    if (state.isRunning && !state.isComplete) {
+      if (runningSinceRef.current === null) runningSinceRef.current = now
+    } else if (runningSinceRef.current !== null) {
+      activeMsRef.current += now - runningSinceRef.current
+      runningSinceRef.current = null
+    }
+  }, [state.isRunning, state.isComplete])
+  const readActiveSeconds = () => Math.floor((activeMsRef.current + (runningSinceRef.current !== null ? Date.now() - runningSinceRef.current : 0)) / 1000)
 
   // Wall-clock timestamp when the current segment ends. Anchored to the
   // previous segment's end (not Date.now()) so segments never accumulate drift.
@@ -169,8 +195,12 @@ export function useTimer(workout: Workout) {
       // Anchor to previous endAt to prevent drift accumulation across segments
       const nextPhase = segs[nextIndex].phase
       const nextLabel = segs[nextIndex].label
-      endAtRef.current = endAtRef.current + dur * 1000
-      scheduleBeeps(endAtRef.current)
+      if (segs[nextIndex].open) {
+        clearBeeps() // starts now (endAtRef = its start); no countdown
+      } else {
+        endAtRef.current = endAtRef.current + dur * 1000
+        scheduleBeeps(endAtRef.current)
+      }
       playPhaseStart()
       haptic(nextPhase === 'work' ? 'work' : nextPhase === 'rest' ? 'rest' : nextPhase === 'break' ? 'break' : 'phase')
       if (nextPhase === 'work' && nextLabel !== 'Work') {
@@ -188,7 +218,7 @@ export function useTimer(workout: Workout) {
           speakText(nextLabel)
         }
       }
-      setState((s) => ({ ...s, segmentIndex: nextIndex, timeRemaining: dur }))
+      setState((s) => ({ ...s, segmentIndex: nextIndex, timeRemaining: initialTime(segs[nextIndex]) }))
     }
   }, [clearBeeps, scheduleBeeps])
 
@@ -200,11 +230,20 @@ export function useTimer(workout: Workout) {
     const lateSec = Math.round((now - endAtRef.current) / 1000)
     let idx = fromIndex
     let end = endAtRef.current
+    let openAt = -1
     while (end <= now && idx < segs.length - 1) {
       idx++
+      if (segs[idx].open) { openAt = end; break } // waits for Done: stop here
       end += segs[idx].duration * 1000
     }
     logTiming(`caught up ${idx - fromIndex} segment(s), ${lateSec} s late`)
+    if (openAt >= 0) {
+      clearBeeps()
+      endAtRef.current = openAt
+      playPhaseStart()
+      setState((s) => ({ ...s, segmentIndex: idx, timeRemaining: Math.floor((now - openAt) / 1000) }))
+      return
+    }
     if (end <= now) {
       clearBeeps()
       setState((s) => ({ ...s, segmentIndex: segs.length - 1, isRunning: false, isComplete: true, timeRemaining: 0 }))
@@ -221,6 +260,13 @@ export function useTimer(workout: Workout) {
     const { segmentIndex, isRunning, isComplete } = stateRef.current
     const segs = segmentsRef.current
     if (!isRunning || isComplete) return
+    setActiveSeconds(readActiveSeconds())
+
+    // Rep-based exercise: count up, never advance on its own
+    if (segs[segmentIndex]?.open) {
+      setState((s) => ({ ...s, timeRemaining: Math.max(0, Math.floor((Date.now() - endAtRef.current) / 1000)) }))
+      return
+    }
 
     const remainingMs = endAtRef.current - Date.now()
 
@@ -261,12 +307,23 @@ export function useTimer(workout: Workout) {
     }
   }, [state.isRunning])
 
+  // (Re)arm the current segment from now: a countdown ends after timeRemaining,
+  // a rep-based one started `timeRemaining` seconds ago
+  const armCurrent = useCallback(() => {
+    const s = stateRef.current
+    if (segmentsRef.current[s.segmentIndex]?.open) {
+      endAtRef.current = Date.now() - s.timeRemaining * 1000
+      clearBeeps()
+    } else {
+      endAtRef.current = Date.now() + s.timeRemaining * 1000
+      scheduleBeeps(endAtRef.current)
+    }
+  }, [clearBeeps, scheduleBeeps])
+
   const start = useCallback(() => {
-    const endAt = Date.now() + stateRef.current.timeRemaining * 1000
-    endAtRef.current = endAt
-    scheduleBeeps(endAt)
+    armCurrent()
     setState((s) => ({ ...s, isRunning: true }))
-  }, [scheduleBeeps])
+  }, [armCurrent])
 
   const pause = useCallback(() => {
     clearBeeps()
@@ -279,18 +336,19 @@ export function useTimer(workout: Workout) {
       clearBeeps()
       setState((prev) => ({ ...prev, isRunning: false }))
     } else {
-      const endAt = Date.now() + s.timeRemaining * 1000
-      endAtRef.current = endAt
-      scheduleBeeps(endAt)
+      armCurrent()
       setState((prev) => ({ ...prev, isRunning: true }))
     }
-  }, [clearBeeps, scheduleBeeps])
+  }, [clearBeeps, armCurrent])
 
   const reset = useCallback(() => {
     clearBeeps()
     endAtRef.current = 0
     spokenNotesRef.current.clear()
-    setState({ segmentIndex: 0, timeRemaining: segmentsRef.current[0]?.duration ?? 0, isRunning: false, isComplete: false })
+    activeMsRef.current = 0
+    runningSinceRef.current = null
+    setActiveSeconds(0)
+    setState({ segmentIndex: 0, timeRemaining: initialTime(segmentsRef.current[0]), isRunning: false, isComplete: false })
   }, [clearBeeps])
 
   // run: also start the timer if it was paused ("Start now", "Skip rest", "Done")
@@ -320,10 +378,10 @@ export function useTimer(workout: Workout) {
         break
       }
     }
-    const dur = segs[targetIdx].duration
-    endAtRef.current = Date.now() + dur * 1000
+    const dur = initialTime(segs[targetIdx])
+    endAtRef.current = segs[targetIdx].open ? Date.now() : Date.now() + dur * 1000
     // Paused: move without arming the countdown; play/resume arms it
-    if (stateRef.current.isRunning) scheduleBeeps(endAtRef.current)
+    if (stateRef.current.isRunning && !segs[targetIdx].open) scheduleBeeps(endAtRef.current)
     playPhaseStart()
     haptic('break')
     setState((s) => ({ ...s, segmentIndex: targetIdx, timeRemaining: dur }))
@@ -332,7 +390,7 @@ export function useTimer(workout: Workout) {
   // "+15 s" during a rest: push the segment end out and re-arm the countdown
   const addTime = useCallback((sec: number) => {
     const s = stateRef.current
-    if (s.isComplete) return
+    if (s.isComplete || segmentsRef.current[s.segmentIndex]?.open) return
     if (s.isRunning) {
       endAtRef.current += sec * 1000
       scheduleBeeps(endAtRef.current)
@@ -351,10 +409,10 @@ export function useTimer(workout: Workout) {
       playComplete(); haptic('complete')
       return
     }
-    const dur = segs[targetIdx].duration
+    const dur = initialTime(segs[targetIdx])
     if (stateRef.current.isRunning) {
-      endAtRef.current = Date.now() + dur * 1000
-      scheduleBeeps(endAtRef.current)
+      endAtRef.current = segs[targetIdx].open ? Date.now() : Date.now() + dur * 1000
+      if (!segs[targetIdx].open) scheduleBeeps(endAtRef.current)
       playPhaseStart()
       haptic('phase')
     }
@@ -363,29 +421,24 @@ export function useTimer(workout: Workout) {
 
   const skipToPrev = useCallback(() => {
     clearBeeps()
-    const { segmentIndex, timeRemaining } = stateRef.current
+    const { segmentIndex, timeRemaining, isRunning } = stateRef.current
     const segs = segmentsRef.current
-    const currentDuration = segs[segmentIndex]?.duration ?? 0
-    const elapsed = currentDuration - timeRemaining
-    if (elapsed > 2 || segmentIndex === 0) {
-      const endAt = Date.now() + currentDuration * 1000
-      endAtRef.current = endAt
-      scheduleBeeps(endAt)
-      setState((s) => ({ ...s, timeRemaining: currentDuration }))
-    } else {
-      const prevIndex = segmentIndex - 1
-      const dur = segs[prevIndex].duration
-      const endAt = Date.now() + dur * 1000
-      endAtRef.current = endAt
-      scheduleBeeps(endAt)
-      playPhaseStart()
-      setState((s) => ({ ...s, segmentIndex: prevIndex, timeRemaining: dur }))
-    }
+    const cur = segs[segmentIndex]
+    const elapsed = cur?.open ? timeRemaining : (cur?.duration ?? 0) - timeRemaining
+    // More than 2 s in: restart this one; otherwise go back one
+    const target = elapsed > 2 || segmentIndex === 0 ? segmentIndex : segmentIndex - 1
+    const seg = segs[target]
+    const t = initialTime(seg)
+    endAtRef.current = seg?.open ? Date.now() : Date.now() + t * 1000
+    if (isRunning && !seg?.open) scheduleBeeps(endAtRef.current)
+    if (target !== segmentIndex) playPhaseStart()
+    setState((s) => ({ ...s, segmentIndex: target, timeRemaining: t }))
   }, [clearBeeps, scheduleBeeps])
 
   const currentSegment = segments[state.segmentIndex]
   const totalDuration = (currentSegment?.duration ?? 1) + (extra.idx === state.segmentIndex ? extra.sec : 0)
-  const progress = 1 - state.timeRemaining / totalDuration
+  // Rep-based exercises have no end, so no progress fill
+  const progress = currentSegment?.open ? 0 : 1 - state.timeRemaining / totalDuration
 
   const effectiveGroupRounds =
     currentSegment?.warmup ? (workout.warmupBlock?.rounds ?? 1)
@@ -404,6 +457,9 @@ export function useTimer(workout: Workout) {
     exerciseName: currentSegment?.label ?? '',
     exerciseIndex: currentSegment?.exerciseIndex ?? 0,
     isWarmup: !!currentSegment?.warmup,
+    isOpen: !!currentSegment?.open,          // rep-based: timeRemaining is elapsed seconds
+    hasOpen: segments.some((seg) => seg.open),
+    activeSeconds,                          // time spent running, pauses excluded
     hasWarmup: segments.some((seg) => seg.warmup),
     isRunning: state.isRunning,
     isComplete: state.isComplete,
