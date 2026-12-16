@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import type { Workout } from '@/types/workout'
+import type { Workout, ExerciseGroup } from '@/types/workout'
+import { accentText } from '@/lib/workoutUtils'
+import { DEFAULT_REPS } from '@/lib/exerciseModel'
 import { StepInput } from './StepInput'
 
 interface Props {
@@ -19,6 +21,30 @@ function Row({ label, children }: { label: React.ReactNode; children: React.Reac
       {children}
     </div>
   )
+}
+
+function SectionTitle({ color, children }: { color: string; children: React.ReactNode }) {
+  return <p className="text-[13px] font-bold tracking-[0.1em] uppercase pt-7" style={{ color }}>{children}</p>
+}
+
+// Workout Builder defaults are only for new exercises/supersets. Existing ones that were still
+// following a default get the old value written in first, so changing the default leaves them alone.
+function freezeDefaults(workout: Workout, updates: Partial<Workout>): Partial<Workout> {
+  const groups = workout.exerciseGroups ?? []
+  const touchesEx = 'workTime' in updates || 'restTime' in updates
+  const touchesGroup = 'rounds' in updates || 'cycleBreak' in updates
+  if (!touchesEx && !touchesGroup) return updates
+  const exerciseGroups: ExerciseGroup[] = groups.map((g) => ({
+    ...g,
+    ...('rounds' in updates && g.rounds === undefined ? { rounds: workout.rounds } : {}),
+    ...('cycleBreak' in updates && g.restAfter === undefined ? { restAfter: workout.cycleBreak } : {}),
+    exercises: g.exercises.map((e) => ({
+      ...e,
+      ...('workTime' in updates && e.workTime === undefined ? { workTime: workout.workTime } : {}),
+      ...('restTime' in updates && e.restTime === undefined ? { restTime: workout.restTime } : {}),
+    })),
+  }))
+  return { ...updates, exerciseGroups }
 }
 
 // 44×26 track inside a 44px-tall hit area
@@ -39,34 +65,126 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
   const [warmCoolOpen, setWarmCoolOpen] = useState((workout.cooldown || 0) > 0)
 
   const isRun = workout.type === 'run'
+  const isHiit = workout.type === 'hiit'
   const ACCENT_COLORS = ['#f0407a', '#4e8fff', '#ff6b2b', '#84cc16', '#a87dff']
   const activeAccent = workout.accentColor ?? '#f0407a'
 
+  // 32px swatches in 44px tap areas
+  const colourRow = (
+    <div className="flex items-center justify-between py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+      <span className="text-white text-base">Colour</span>
+      <div className="flex">
+        {ACCENT_COLORS.map((c) => (
+          <button key={c} onClick={() => onChange({ accentColor: c })} aria-label={`Accent colour ${c}`} aria-pressed={activeAccent === c}
+            className="w-11 h-11 flex items-center justify-center transition-transform active:scale-90">
+            <span className="rounded-full" style={{
+              width: 32, height: 32, backgroundColor: c,
+              outline: activeAccent === c ? '2.5px solid rgba(255,255,255,0.9)' : '2.5px solid transparent',
+              outlineOffset: 2, opacity: activeAccent === c ? 1 : 0.6,
+            }} />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+
+  const coolDownAndToggles = (
+    <>
+      {/* Add cool down */}
+      <button
+        onClick={() => setWarmCoolOpen((o) => !o)}
+        className="flex items-center gap-3 w-full transition-opacity hover:opacity-80"
+        style={{ paddingTop: 22, paddingBottom: warmCoolOpen ? 4 : 22 }}
+      >
+        <div className="flex items-center justify-center rounded-full shrink-0" style={{ width: 28, height: 28, border: '1.5px solid rgba(255,255,255,0.45)' }}>
+          <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: 18, lineHeight: 1 }}>{warmCoolOpen ? '−' : '+'}</span>
+        </div>
+        <span className="text-base" style={{ color: 'rgba(255,255,255,0.7)' }}>Add cool down</span>
+      </button>
+      {warmCoolOpen && (
+        <Row label="Cool down">
+          <StepInput value={workout.cooldown || 0} onChange={(v) => onChange({ cooldown: v })} min={0} max={600} step={5} format="time" />
+        </Row>
+      )}
+      <Row label={
+        <span>
+          Auto-start
+          <span className="block text-xs font-normal mt-0.5" style={{ color: 'rgba(255,255,255,0.6)' }}>Begin immediately when opened</span>
+        </span>
+      }>
+        <Switch on={!!workout.autoStart} color={activeAccent} label="Auto-start" onChange={(v) => onChange({ autoStart: v })} />
+      </Row>
+      <Row label={
+        <span>
+          Track outside the app
+          <span className="block text-xs font-normal mt-0.5" style={{ color: 'rgba(255,255,255,0.6)' }}>Mark it as done after using your watch or treadmill</span>
+        </span>
+      }>
+        <Switch on={!!workout.trackOutside} color={activeAccent} label="Track outside the app" onChange={(v) => onChange({ trackOutside: v })} />
+      </Row>
+    </>
+  )
+
+  // ── Workout Builder: Settings tab ──────────────────────────────────────
+  if (workout.type === 'circuit') {
+    const change = (updates: Partial<Workout>) => onChange(freezeDefaults(workout, updates))
+    const byReps = workout.defaultMode === 'reps'
+    return (
+      <div className="px-5 pb-8">
+        {colourRow}
+        <Row label="Preparation time">
+          <StepInput value={workout.warmup} onChange={(v) => onChange({ warmup: v })} min={0} max={300} step={5} format="time" />
+        </Row>
+
+        <SectionTitle color={activeAccent}>Defaults for new exercises</SectionTitle>
+        <p className="text-white/70 text-[15px] leading-snug mt-1 pb-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+          New exercises start with these values. You can still change each exercise later.
+        </p>
+        <Row label="Measure by">
+          <div className="flex p-1 rounded-[14px]" style={{ backgroundColor: 'rgba(255,255,255,0.06)' }} role="radiogroup" aria-label="Measure by">
+            {(['time', 'reps'] as const).map((m) => {
+              const on = (workout.defaultMode ?? 'time') === m
+              return (
+                <button key={m} role="radio" aria-checked={on} onClick={() => onChange({ defaultMode: m })}
+                  className="h-11 px-6 rounded-[10px] text-base font-bold transition-colors"
+                  style={{ backgroundColor: on ? activeAccent : 'transparent', color: on ? accentText(activeAccent) : 'rgba(255,255,255,0.7)' }}>
+                  {m === 'time' ? 'Time' : 'Reps'}
+                </button>
+              )
+            })}
+          </div>
+        </Row>
+        {byReps ? (
+          <Row label="Repetitions">
+            <StepInput value={workout.defaultReps ?? DEFAULT_REPS} onChange={(v) => onChange({ defaultReps: v })} min={1} max={100} step={1} format="count" />
+          </Row>
+        ) : (
+          <Row label="Work time">
+            <StepInput value={workout.workTime} onChange={(v) => change({ workTime: v })} min={5} max={3600} step={5} format="time" />
+          </Row>
+        )}
+        <Row label="Rest">
+          <StepInput value={workout.restTime} onChange={(v) => change({ restTime: v })} min={0} max={3600} step={5} format="time" />
+        </Row>
+
+        <SectionTitle color="#4e8fff">Supersets</SectionTitle>
+        <Row label="Rounds">
+          <StepInput value={workout.rounds} onChange={(v) => change({ rounds: v })} min={1} max={99} step={1} format="count" />
+        </Row>
+        <Row label="Superset rest">
+          <StepInput value={workout.cycleBreak || 0} onChange={(v) => change({ cycleBreak: v })} min={0} max={600} step={5} format="time" />
+        </Row>
+
+        {coolDownAndToggles}
+      </div>
+    )
+  }
+
   return (
     <div className="px-5 pb-8">
-      {/* Colour */}
-      <div className="flex items-center justify-between py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-        <span className="text-white text-base">Colour</span>
-        <div className="flex gap-2">
-          {ACCENT_COLORS.map((c) => (
-            <button
-              key={c}
-              onClick={() => onChange({ accentColor: c })}
-              className="rounded-full transition-all active:scale-90"
-              style={{
-                width: 36, height: 36,
-                backgroundColor: c,
-                outline: activeAccent === c ? '2.5px solid rgba(255,255,255,0.9)' : '2.5px solid transparent',
-                outlineOffset: 2,
-                opacity: activeAccent === c ? 1 : 0.6,
-              }}
-              aria-label={`Accent colour ${c}`}
-            />
-          ))}
-        </div>
-      </div>
+      {colourRow}
 
-      <Row label={isRun ? 'Default step' : 'Work'}>
+      <Row label={isRun ? 'Default step' : 'Work time'}>
         <StepInput value={workout.workTime} onChange={(v) => onChange({ workTime: v })}
           min={5} max={3600} step={5} format="time" />
       </Row>
@@ -79,13 +197,13 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
       )}
 
       {workout.type === 'hiit' && (
-        <Row label="Intervals">
+        <Row label="Intervals per round">
           <StepInput value={workout.intervals || 1} onChange={(v) => onChange({ intervals: v })}
             min={1} max={20} step={1} format="count" />
         </Row>
       )}
 
-      <Row label="Get ready">
+      <Row label={isHiit ? 'Preparation time' : 'Get ready'}>
         <StepInput value={workout.warmup} onChange={(v) => onChange({ warmup: v })}
           min={0} max={300} step={5} format="time" />
       </Row>
@@ -130,7 +248,7 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
                 )}
               </span>
             </button>
-            <span className="text-white text-base">{isRun ? 'Repeats' : 'Sets'}</span>
+            <span className="text-white text-base">{isRun ? 'Repeats' : 'Rounds'}</span>
           </div>
           <StepInput
             value={workout.rounds}
@@ -152,7 +270,7 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
                   <path d="M4 0 L4 10 Q4 16 10 16" stroke="rgba(255,255,255,0.18)" strokeWidth="1.5" strokeLinecap="round" fill="none" />
                 </svg>
               </div>
-              <span className="text-white text-base">Break</span>
+              <span className="text-white text-base">{isHiit ? 'Rest after round' : 'Break'}</span>
             </div>
             <StepInput
               value={workout.cycleBreak || 0}
@@ -163,55 +281,7 @@ export function TimerSettingsTab({ workout, onChange }: Props) {
         )}
       </div>
 
-      {/* Add cool down */}
-      <button
-        onClick={() => setWarmCoolOpen((o) => !o)}
-        className="flex items-center gap-3 w-full transition-opacity hover:opacity-80"
-        style={{ paddingTop: 22, paddingBottom: warmCoolOpen ? 4 : 22 }}
-      >
-        <div
-          className="flex items-center justify-center rounded-full shrink-0"
-          style={{ width: 28, height: 28, border: '1.5px solid rgba(255,255,255,0.25)' }}
-        >
-          <span style={{ color: 'rgba(255,255,255,0.45)', fontSize: 18, lineHeight: 1 }}>
-            {warmCoolOpen ? '−' : '+'}
-          </span>
-        </div>
-        <span className="text-base" style={{ color: 'rgba(255,255,255,0.45)' }}>
-          Add cool down
-        </span>
-      </button>
-
-      {warmCoolOpen && (
-        <Row label="Cool down">
-          <StepInput value={workout.cooldown || 0} onChange={(v) => onChange({ cooldown: v })}
-            min={0} max={600} step={5} format="time" />
-        </Row>
-      )}
-
-      {/* Auto-start */}
-      <Row label={
-        <span>
-          Auto-start
-          <span className="block text-xs font-normal mt-0.5" style={{ color: 'rgba(255,255,255,0.6)' }}>
-            Begin immediately when opened
-          </span>
-        </span>
-      }>
-        <Switch on={!!workout.autoStart} color={activeAccent} label="Auto-start" onChange={(v) => onChange({ autoStart: v })} />
-      </Row>
-
-      {/* Done with a watch or treadmill: Today card offers "Mark as done" instead of only the timer */}
-      <Row label={
-        <span>
-          Track outside the app
-          <span className="block text-xs font-normal mt-0.5" style={{ color: 'rgba(255,255,255,0.6)' }}>
-            Mark it as done after using your watch or treadmill
-          </span>
-        </span>
-      }>
-        <Switch on={!!workout.trackOutside} color={activeAccent} label="Track outside the app" onChange={(v) => onChange({ trackOutside: v })} />
-      </Row>
+      {coolDownAndToggles}
     </div>
   )
 }

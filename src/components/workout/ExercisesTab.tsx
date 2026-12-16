@@ -3,6 +3,9 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import type { Workout, ExerciseGroup, Exercise, Pace } from '@/types/workout'
 import { generateId, PACES, PACE_COLOR, PACE_LABEL } from '@/lib/workoutUtils'
+import { groupRounds, newExerciseValues, syncRoundSets } from '@/lib/exerciseModel'
+import { BuilderExercise } from './BuilderExercise'
+import { StepInput } from './StepInput'
 import { useDrag } from '@/hooks/useDrag'
 import { WarmupBlockSection } from './WarmupBlockSection'
 
@@ -18,7 +21,7 @@ function DragDots({ small }: { small?: boolean }) {
     <svg width={small ? 12 : 16} height={small ? 16 : 20} viewBox={`0 0 16 20`} fill="none" className="shrink-0">
       {[0, gap, gap * 2].map((x) =>
         [0, gap, gap * 2].map((y) => (
-          <circle key={`${x}-${y}`} cx={x + 2} cy={y + 4} r={r} fill="rgba(255,255,255,0.2)" />
+          <circle key={`${x}-${y}`} cx={x + 2} cy={y + 4} r={r} fill="rgba(255,255,255,0.45)" />
         ))
       )}
     </svg>
@@ -45,6 +48,8 @@ export function ExercisesTab({ workout, onChange }: Props) {
   const [editingExtra, setEditingExtra] = useState<{ id: string; field: 'work' | 'rest' } | null>(null)
   const [editingNotes, setEditingNotes] = useState<string | null>(null)
   const [editingGroupRounds, setEditingGroupRounds] = useState<string | null>(null)
+  const [openExId, setOpenExId] = useState<string | null>(null)       // Workout Builder: exercise card open
+  const [editingBreak, setEditingBreak] = useState<string | null>(null) // rest after this superset
 
   const inputRef = useRef<HTMLInputElement>(null)
   const extraInputRef = useRef<HTMLInputElement>(null)
@@ -54,6 +59,8 @@ export function ExercisesTab({ workout, onChange }: Props) {
   const groupEls = useRef<Map<string, HTMLElement>>(new Map())
 
   const isRun = workout.type === 'run'
+  const isBuilder = workout.type === 'circuit'
+  const accent = workout.accentColor ?? '#f0407a'
   const groups = workout.exerciseGroups ?? []
   const groupsRef = useRef(groups)
   groupsRef.current = groups
@@ -67,8 +74,13 @@ export function ExercisesTab({ workout, onChange }: Props) {
   }, [workout.exerciseGroups, onChange])
 
   const updateGroupRounds = useCallback((groupId: string, rounds: number | undefined) => {
-    updateGroups((workout.exerciseGroups ?? []).map((g) => (g.id === groupId ? { ...g, rounds } : g)))
-  }, [workout.exerciseGroups, updateGroups])
+    updateGroups((workout.exerciseGroups ?? []).map((g) => {
+      if (g.id !== groupId) return g
+      const n = rounds ?? workout.rounds
+      // Per-round weights follow the new count: copy the last row, or trim
+      return { ...g, rounds, exercises: g.exercises.map((e) => syncRoundSets(e, n)) }
+    }))
+  }, [workout.exerciseGroups, workout.rounds, updateGroups])
 
   // Cross-group exercise drag
   const [exDragActive, setExDragActive] = useState<ExDragState | null>(null)
@@ -123,7 +135,8 @@ export function ExercisesTab({ workout, onChange }: Props) {
           const [moved] = src.exercises.splice(drag.fromIdx, 1)
           const isSame = drop.groupId === drag.groupId
           const insertIdx = isSame && drop.idx > drag.fromIdx ? drop.idx - 1 : drop.idx
-          dst.exercises.splice(insertIdx, 0, moved)
+          // Moving into a superset with another round count: per-round rows follow it
+          dst.exercises.splice(insertIdx, 0, syncRoundSets(moved, groupRounds(dst, workout)))
           updateGroupsRef.current(newGroups)
         }
       }
@@ -171,6 +184,14 @@ export function ExercisesTab({ workout, onChange }: Props) {
   )
 
   const addGroup = () => {
+    if (isBuilder) {
+      // A superset starts with one exercise, ready to name; a single exercise is fine on its own.
+      // Rounds and rest are set from the workout defaults now, so changing them later doesn't touch it
+      const ex: Exercise = { id: generateId(), name: '', ...newExerciseValues(workout) }
+      updateGroups([...groups, { id: generateId(), rounds: workout.rounds, restAfter: workout.cycleBreak, exercises: [ex] }])
+      setEditingId(ex.id)
+      return
+    }
     updateGroups([...groups, { id: generateId(), exercises: [] }])
   }
 
@@ -186,7 +207,8 @@ export function ExercisesTab({ workout, onChange }: Props) {
       updateGroup(groupId, [...group.exercises, { id: generateId(), name: PACE_LABEL[pace], pace }])
       return
     }
-    const newEx: Exercise = { id: generateId(), name: '' }
+    // Workout Builder: start from the workout's "defaults for new exercises"
+    const newEx: Exercise = isBuilder ? { id: generateId(), name: '', ...newExerciseValues(workout) } : { id: generateId(), name: '' }
     updateGroup(groupId, [...group.exercises, newEx])
     setEditingId(newEx.id)
     setTimeout(() => inputRef.current?.focus(), 50)
@@ -254,8 +276,9 @@ export function ExercisesTab({ workout, onChange }: Props) {
             <div className="flex items-center gap-2 mb-1 pt-5">
               <div
                 onPointerDown={(e) => groupDrag.start(e, { fromIdx: gIdx })}
-                style={{ cursor: groupDrag.active ? 'grabbing' : 'grab', touchAction: 'none' }}
-                className="shrink-0 -ml-1"
+                style={{ cursor: groupDrag.active ? 'grabbing' : 'grab', touchAction: 'none', width: 32, height: 44 }}
+                className="shrink-0 -ml-1 flex items-center justify-center"
+                aria-label={`Reorder ${isRun ? 'block' : 'superset'} ${gIdx + 1}`}
               >
                 <DragDots small />
               </div>
@@ -265,7 +288,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
               <button
                 onClick={() => { setEditingGroupRounds(group.id); setTimeout(() => groupRoundsInputRef.current?.focus(), 50) }}
                 className="shrink-0 min-h-11 min-w-11 -my-2 flex items-center justify-center"
-                aria-label={`${isRun ? 'Repeats' : 'Sets'}: ${group.rounds ?? workout.rounds}. Tap to change`}
+                aria-label={`${isRun ? 'Repeats' : isBuilder ? 'Rounds' : 'Sets'}: ${group.rounds ?? workout.rounds}. Tap to change`}
               >
                 <span className="px-2 py-1 rounded-lg text-xs tabular-nums transition-colors" style={{
                   backgroundColor: group.rounds !== undefined ? 'rgba(78,143,255,0.18)' : 'rgba(255,255,255,0.05)',
@@ -291,7 +314,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
 
             {editingGroupRounds === group.id && (
               <div className="flex items-center gap-3 py-2 pl-1 mb-1">
-                <span className="text-white/60 text-xs">{isRun ? 'Repeats:' : 'Sets:'}</span>
+                <span className="text-white/60 text-xs">{isRun ? 'Repeats:' : isBuilder ? 'Rounds:' : 'Sets:'}</span>
                 <input
                   ref={groupRoundsInputRef}
                   type="number"
@@ -308,7 +331,7 @@ export function ExercisesTab({ workout, onChange }: Props) {
                     if (e.key === 'Escape') setEditingGroupRounds(null)
                   }}
                 />
-                <span className="text-white/60 text-xs">{isRun ? 'times' : 'sets'}</span>
+                <span className="text-white/60 text-xs">{isRun ? 'times' : isBuilder ? 'rounds' : 'sets'}</span>
                 {group.rounds !== undefined && (
                   <button
                     onPointerDown={(e) => { e.preventDefault(); updateGroupRounds(group.id, undefined); setEditingGroupRounds(null) }}
@@ -350,6 +373,107 @@ export function ExercisesTab({ workout, onChange }: Props) {
                 setEditingId(null)
                 setEditingExtra(null)
                 setTimeout(() => notesInputRef.current?.focus(), 50)
+              }
+
+              const dragHandle = (
+                <div
+                  onPointerDown={(e) => startExDrag(e, group.id, ex.id, exIdx)}
+                  style={{ cursor: exDragActive ? 'grabbing' : 'grab', touchAction: 'none', width: 32, height: 44 }}
+                  className="shrink-0 flex items-center justify-center"
+                  aria-label={`Reorder ${ex.name || 'exercise'}`}
+                >
+                  <DragDots />
+                </div>
+              )
+              const nameField = editingId === ex.id ? (
+                <input
+                  ref={inputRef}
+                  className="w-full bg-transparent text-white text-[17px] font-semibold focus:outline-none border-b border-white/30 pb-0.5"
+                  defaultValue={ex.name}
+                  placeholder="Exercise name"
+                  onBlur={(e) => commitEdit(group.id, ex.id, e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') commitEdit(group.id, ex.id, e.currentTarget.value)
+                    if (e.key === 'Escape') setEditingId(null)
+                  }}
+                  autoFocus
+                />
+              ) : (
+                <button
+                  className="w-full min-h-11 text-left text-white text-[17px] font-semibold leading-snug hover:text-white/80 transition-colors line-clamp-2 break-words"
+                  onClick={() => setEditingId(ex.id)}
+                  aria-label={`Rename ${ex.name || 'exercise'}`}
+                >
+                  {ex.name || <span className="text-white/60 italic font-normal">Unnamed</span>}
+                </button>
+              )
+
+              const restSeparator = showRest && (
+                isEditingRest ? (
+                  <div className="flex items-center gap-3 py-2 pl-10">
+                    <span className="text-white/60 text-xs">{isLastEx ? 'Rest between rounds:' : 'Rest:'}</span>
+                    <input
+                      ref={extraInputRef}
+                      type="number"
+                      min={0} max={300} step={5}
+                      defaultValue={ex.restTime ?? workout.restTime}
+                      className="w-16 bg-transparent text-white text-sm text-center focus:outline-none border-b border-white/30"
+                      onBlur={(e) => {
+                        const val = parseInt(e.target.value)
+                        if (!isNaN(val) && val >= 0) updateExercise(group.id, ex.id, { restTime: val })
+                        setEditingExtra(null)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur()
+                        if (e.key === 'Escape') setEditingExtra(null)
+                      }}
+                      autoFocus
+                    />
+                    <span className="text-white/60 text-xs">sec</span>
+                    {hasCustomRest && (
+                      <button
+                        onPointerDown={(e) => { e.preventDefault(); updateExercise(group.id, ex.id, { restTime: undefined }); setEditingExtra(null) }}
+                        className="text-white/60 text-xs hover:text-white/85 transition-colors">reset</button>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => openExtra('rest')}
+                    aria-label={`${isLastEx ? 'Rest between rounds' : 'Rest'}: ${ex.restTime ?? workout.restTime} seconds. Tap to change`}
+                    className="relative z-10 flex items-center w-full min-h-11 -my-2.5 gap-2 group"
+                  >
+                    <div className="h-px flex-1 ml-9 transition-colors" style={{ backgroundColor: hasCustomRest ? 'rgba(0,217,160,0.25)' : 'rgba(255,255,255,0.06)' }} />
+                    <span className="text-xs tabular-nums transition-colors shrink-0"
+                      style={{ color: hasCustomRest ? (ex.restTime === 0 ? 'rgba(255,255,255,0.6)' : '#00d9a0') : 'rgba(255,255,255,0.6)' }}>
+                      {ex.restTime === 0 ? `no rest ${restWord}`.trim() : `rest ${ex.restTime ?? workout.restTime}s ${restWord}`.trim()}
+                    </span>
+                    <div className="h-px flex-1 mr-1 transition-colors" style={{ backgroundColor: hasCustomRest ? 'rgba(0,217,160,0.25)' : 'rgba(255,255,255,0.06)' }} />
+                  </button>
+                )
+              )
+
+              // Workout Builder: row with a Time/Reps pill that opens into an edit card
+              if (isBuilder) {
+                return (
+                  <div key={ex.id} ref={(el) => { if (el) rowEls.current.set(ex.id, el); else rowEls.current.delete(ex.id) }}
+                    style={{ opacity: isDragging ? 0.3 : 1, transition: isDragging ? 'none' : 'opacity 0.15s' }}>
+                    {showDropAbove && <div style={{ height: 2, backgroundColor: '#4e8fff', borderRadius: 1 }} />}
+                    <BuilderExercise
+                      ex={ex}
+                      rounds={groupRounds(group, workout)}
+                      defaultWorkTime={workout.workTime}
+                      defaultReps={workout.defaultReps}
+                      accent={accent}
+                      open={openExId === ex.id}
+                      onToggle={() => setOpenExId(openExId === ex.id ? null : ex.id)}
+                      onChange={(next) => updateGroup(group.id, group.exercises.map((e) => (e.id === ex.id ? next : e)))}
+                      onDelete={() => { removeExercise(group.id, ex.id); setOpenExId(null) }}
+                      handle={dragHandle}
+                      name={nameField}
+                    />
+                    {restSeparator}
+                  </div>
+                )
               }
 
               return (
@@ -561,6 +685,29 @@ export function ExercisesTab({ workout, onChange }: Props) {
               <span className="text-lg font-light leading-none">+</span>
               <span className="text-sm">{isRun ? 'Add step' : 'Add exercise'}</span>
             </button>
+
+            {/* Rest before the next superset, editable per superset */}
+            {isBuilder && gIdx < groups.length - 1 && (() => {
+              const brk = group.restAfter ?? workout.cycleBreak ?? 0
+              return (
+                <div className="flex flex-col items-center gap-2 py-2">
+                  <div className="flex items-center w-full gap-3">
+                    <div className="h-px flex-1" style={{ backgroundColor: 'rgba(78,143,255,0.25)' }} />
+                    <button onClick={() => setEditingBreak(editingBreak === group.id ? null : group.id)}
+                      aria-expanded={editingBreak === group.id}
+                      className="shrink-0 h-10 px-5 rounded-full text-[15px] font-semibold tabular-nums transition-colors"
+                      style={{ backgroundColor: 'rgba(78,143,255,0.16)', color: '#8db4ff' }}>
+                      {brk > 0 ? `Rest ${Math.floor(brk / 60)}:${(brk % 60).toString().padStart(2, '0')} · then next superset` : 'No rest · then next superset'}
+                    </button>
+                    <div className="h-px flex-1" style={{ backgroundColor: 'rgba(78,143,255,0.25)' }} />
+                  </div>
+                  {editingBreak === group.id && (
+                    <StepInput value={brk} min={0} max={600} step={15} format="time"
+                      onChange={(v) => updateGroups(groups.map((g) => (g.id === group.id ? { ...g, restAfter: v } : g)))} />
+                  )}
+                </div>
+              )
+            })()}
 
           </div>
         )

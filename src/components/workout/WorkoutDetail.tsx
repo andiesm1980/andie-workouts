@@ -7,6 +7,7 @@ import { useWorkoutStore } from '@/store/workoutStore'
 import { TimerSettingsTab } from './TimerSettingsTab'
 import { ExercisesTab } from './ExercisesTab'
 import { computeTotalTime, formatDuration, generateId, accentText, usesGroups, TYPE_LABEL, TYPE_ORDER } from '@/lib/workoutUtils'
+import { hasRepsExercises } from '@/lib/exerciseModel'
 import { shareUrl } from '@/lib/shareWorkout'
 import { ReminderBanner } from '@/components/reminders/ReminderBanner'
 import { useActiveReminders } from '@/hooks/useActiveReminders'
@@ -29,6 +30,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
   const [editName, setEditName] = useState('')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showMenu, setShowMenu] = useState(false)
+  const [changingType, setChangingType] = useState(false)
   const [shareCopied, setShareCopied] = useState(false)
   const [savedFlash, setSavedFlash] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
@@ -179,6 +181,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
                 {workout.name}
               </button>
             )}
+            <p className="text-[13px] -mt-1.5" style={{ color: 'rgba(255,255,255,0.6)' }}>{TYPE_LABEL[workout.type]}</p>
           </div>
 
           {/* Share copied toast */}
@@ -212,28 +215,6 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
           </button>
         </div>
 
-        {/* Type toggle */}
-        <div className="flex items-center gap-1 mb-4 p-1 rounded-xl" style={{ backgroundColor: '#1e1e2a' }}>
-          {TYPE_ORDER.map((t) => (
-            <button
-              key={t}
-              onClick={() => {
-                update({ type: t })
-                if (t === 'hiit') setActiveTab('timer')
-              }}
-              aria-pressed={workout.type === t}
-              className="flex-1 min-w-0 min-h-10 px-1 rounded-lg text-[13px] font-semibold leading-tight transition-all"
-              style={{
-                backgroundColor: workout.type === t ? accent : 'transparent',
-                color: workout.type === t ? accentText(accent) : 'rgba(255,255,255,0.7)',
-                boxShadow: workout.type === t ? `0 2px 14px ${accent}60` : 'none',
-              }}
-            >
-              {TYPE_LABEL[t]}
-            </button>
-          ))}
-        </div>
-
         {/* Tabs */}
         <div className="flex" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
           {tabs.map((tab) => (
@@ -243,7 +224,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
               className="min-h-11 py-3 px-1 mr-7 text-xs font-semibold tracking-widest uppercase transition-colors relative"
               style={{ color: activeTab === tab ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.65)' }}
             >
-              {tab === 'timer' ? 'Timer' : workout.type === 'run' ? 'Blocks' : 'Exercises'}
+              {tab === 'timer' ? (workout.type === 'circuit' ? 'Settings' : 'Timer') : workout.type === 'run' ? 'Blocks' : 'Exercises'}
               {activeTab === tab && (
                 <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full" style={{ backgroundColor: accent }} />
               )}
@@ -311,7 +292,8 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
           className="w-full py-4 rounded-2xl font-semibold text-base transition-all active:scale-98"
           style={{ backgroundColor: accent, color: accentText(accent), boxShadow: `0 6px 28px ${accent}55` }}
         >
-          Start — {formatDuration(totalTime)}
+          {/* Rep-based exercises wait for Done: no exact duration to show */}
+          {hasRepsExercises(workout) ? 'Start' : `Start — ${formatDuration(totalTime)}`}
         </button>
       </div>
 
@@ -320,7 +302,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
         <div
           className="fixed inset-0 z-50 flex items-end"
           style={{ backgroundColor: 'rgba(0,0,0,0.55)' }}
-          onClick={() => setShowMenu(false)}
+          onClick={() => { setShowMenu(false); setChangingType(false) }}
         >
           <div
             className="w-full rounded-t-3xl px-4 pt-4"
@@ -328,6 +310,37 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 rounded-full mx-auto mb-4" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
+
+            {/* Change type */}
+            {changingType ? (
+              <div className="mb-2">
+                <p className="text-white/60 text-xs font-semibold tracking-widest uppercase px-2 mb-1">Change type</p>
+                {TYPE_ORDER.map((t) => (
+                  <button key={t}
+                    onClick={() => { update({ type: t }); if (t === 'hiit') setActiveTab('timer'); setChangingType(false); setShowMenu(false) }}
+                    aria-pressed={workout.type === t}
+                    className="flex items-center justify-between w-full px-2 min-h-12 rounded-2xl transition-colors active:bg-white/5">
+                    <span className="text-base" style={{ color: workout.type === t ? accent : 'rgba(255,255,255,0.85)' }}>{TYPE_LABEL[t]}</span>
+                    {workout.type === t && (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                    )}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <button
+                onClick={() => setChangingType(true)}
+                className="flex items-center gap-4 w-full px-2 py-3.5 rounded-2xl transition-colors active:bg-white/5"
+              >
+                <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(255,255,255,0.07)' }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                  </svg>
+                </div>
+                <span className="text-base text-white/80">Change type</span>
+                <span className="ml-auto text-sm text-white/60">{TYPE_LABEL[workout.type]}</span>
+              </button>
+            )}
 
             {/* Pin */}
             <button
