@@ -15,23 +15,24 @@ const OPTIONS: Record<WorkoutType, { color: string; description: string; icon: R
     description: 'Each exercise by reps or time, with weights, supersets and rounds.',
     icon: (
       <>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12" />
+        <rect x="3" y="8" width="3.5" height="8" rx="1.2" />
+        <rect x="17.5" y="8" width="3.5" height="8" rx="1.2" />
+        <line x1="6.5" y1="12" x2="17.5" y2="12" />
       </>
     ),
   },
   hiit: {
     color: '#f0407a',
     description: 'Work and rest blocks without exercises. For HIIT and Tabata.',
-    icon: <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />,
+    icon: <polyline points="3 12 7 12 9.5 7 13 17 15.5 12 21 12" />,
   },
   run: {
     color: '#84cc16',
     description: 'Running and walking intervals, on the treadmill or outdoors.',
     icon: (
       <>
-        <circle cx="14" cy="4" r="2" />
-        <path d="M8 21l3-6 3 2v5M6 12l3-3 4 1 3 3 3 1M11 15l-1-5" />
+        <circle cx="12.5" cy="4" r="1.8" />
+        <path d="M12 7.5l-1 6 3 3 1 4.5M11 13.5l-2.5 7M11.8 8.5L8.5 11l-1 3M12.2 8.8l2.3 2.7 2.5 1" />
       </>
     ),
   },
