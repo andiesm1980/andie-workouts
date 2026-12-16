@@ -6,7 +6,7 @@ import type { Workout } from '@/types/workout'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { TimerSettingsTab } from './TimerSettingsTab'
 import { ExercisesTab } from './ExercisesTab'
-import { computeTotalTime, formatDuration, generateId, accentText, usesGroups } from '@/lib/workoutUtils'
+import { computeTotalTime, formatDuration, generateId, accentText, usesGroups, TYPE_LABEL, TYPE_ORDER } from '@/lib/workoutUtils'
 import { shareUrl } from '@/lib/shareWorkout'
 import { ReminderBanner } from '@/components/reminders/ReminderBanner'
 import { useActiveReminders } from '@/hooks/useActiveReminders'
@@ -214,7 +214,7 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
 
         {/* Type toggle */}
         <div className="flex items-center gap-1 mb-4 p-1 rounded-xl" style={{ backgroundColor: '#1e1e2a' }}>
-          {(['hiit', 'circuit', 'run'] as const).map((t) => (
+          {TYPE_ORDER.map((t) => (
             <button
               key={t}
               onClick={() => {
@@ -222,14 +222,14 @@ export function WorkoutDetail({ workout: initial, onClose, onDuplicate }: Props)
                 if (t === 'hiit') setActiveTab('timer')
               }}
               aria-pressed={workout.type === t}
-              className="flex-1 h-10 rounded-lg text-xs font-semibold tracking-widest uppercase transition-all"
+              className="flex-1 min-w-0 min-h-10 px-1 rounded-lg text-[13px] font-semibold leading-tight transition-all"
               style={{
                 backgroundColor: workout.type === t ? accent : 'transparent',
                 color: workout.type === t ? accentText(accent) : 'rgba(255,255,255,0.7)',
                 boxShadow: workout.type === t ? `0 2px 14px ${accent}60` : 'none',
               }}
             >
-              {t === 'hiit' ? 'HIIT' : t === 'circuit' ? 'Circuit' : 'Run'}
+              {TYPE_LABEL[t]}
             </button>
           ))}
         </div>

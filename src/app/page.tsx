@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { WorkoutCard } from '@/components/workout/WorkoutCard'
 import { WorkoutDetail } from '@/components/workout/WorkoutDetail'
-import { generateId, computeTotalTime, computeWarmupTime, accentText } from '@/lib/workoutUtils'
+import { generateId, computeTotalTime, computeWarmupTime, accentText, TYPE_LABEL } from '@/lib/workoutUtils'
 import { exportWorkouts, parseImportFile } from '@/lib/exportImport'
 import { useDrag } from '@/hooks/useDrag'
 import type { Workout, WorkoutType } from '@/types/workout'
@@ -48,7 +48,7 @@ function newRunWorkout(): Workout {
   // Starter template: walk warm-up, run/walk intervals, easy jog cool-down
   return {
     id: generateId(),
-    name: 'New Run',
+    name: `New ${TYPE_LABEL.run}`,
     type: 'run',
     trackOutside: true, // runs are usually tracked on a watch or treadmill
     workTime: 60,
@@ -78,7 +78,7 @@ function newWorkout(type: WorkoutType): Workout {
   if (type === 'run') return newRunWorkout()
   return {
     id: generateId(),
-    name: type === 'hiit' ? 'New HIIT' : 'New Circuit',
+    name: `New ${TYPE_LABEL[type]}`,
     type,
     workTime: 40,
     restTime: 20,
@@ -492,7 +492,7 @@ export default function HomePage() {
               }
               const exCount = (w.exerciseGroups ?? []).reduce((n, g) => n + (g.exercises?.length ?? 0), 0)
               const mins = Math.round((computeTotalTime(w) + computeWarmupTime(w)) / 60)
-              const meta = [w.type === 'hiit' ? 'HIIT' : w.type === 'run' ? 'Run' : 'Circuit', w.type === 'circuit' && exCount ? `${exCount} exercises` : null, `${mins} min`].filter(Boolean).join(' · ')
+              const meta = [TYPE_LABEL[w.type], w.type === 'circuit' && exCount ? `${exCount} exercises` : null, `${mins} min`].filter(Boolean).join(' · ')
               return (
                 <div
                   onClick={() => handleSelect(w.id)}

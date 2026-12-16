@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { decodeWorkout } from '@/lib/shareWorkout'
 import { useWorkoutStore } from '@/store/workoutStore'
-import { computeTotalTime, formatDuration, generateId } from '@/lib/workoutUtils'
+import { computeTotalTime, formatDuration, generateId, TYPE_LABEL } from '@/lib/workoutUtils'
 import { goHome } from '@/lib/nav'
 
 function ShareContent() {
@@ -49,7 +49,7 @@ function ShareContent() {
         </div>
 
         <h1 className="text-white text-2xl font-semibold text-center mb-2">{workout.name}</h1>
-        <p className="text-white/60 text-sm mb-8">{workout.type === 'hiit' ? 'HIIT' : workout.type === 'run' ? 'Run' : 'Circuit'} · {formatDuration(total)}</p>
+        <p className="text-white/60 text-sm mb-8">{TYPE_LABEL[workout.type]} · {formatDuration(total)}</p>
 
         {/* Details */}
         <div className="w-full max-w-sm rounded-2xl p-5 mb-8" style={{ backgroundColor: '#13131a' }}>

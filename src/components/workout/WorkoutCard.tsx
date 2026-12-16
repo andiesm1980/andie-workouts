@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import type { Workout } from '@/types/workout'
-import { computeTotalTime, computeWarmupTime, formatDuration, formatWithWarmup, formatWarmup, WARMUP_COLOR } from '@/lib/workoutUtils'
+import { computeTotalTime, computeWarmupTime, formatDuration, formatWithWarmup, formatWarmup, WARMUP_COLOR, TYPE_LABEL } from '@/lib/workoutUtils'
 
 const TYPE_COLOR: Record<string, string> = {
   hiit: '#f0407a',
@@ -118,7 +118,7 @@ export function WorkoutCard({ workout, onSelect, selected, onDelete, onDragHandl
 
   const isAnimating = !swipe.current
 
-  const typeLabel = workout.type === 'hiit' ? 'HIIT' : workout.type === 'run' ? 'Run' : 'Circuit'
+  const typeLabel = TYPE_LABEL[workout.type]
   const dayChip = days.length ? days.map((d) => d.toUpperCase()).join(' · ') : 'ANY DAY'
 
   return (

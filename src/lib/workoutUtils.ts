@@ -1,4 +1,8 @@
-import type { Workout, Pace, Exercise, WarmupBlock, WarmupTemplate } from '@/types/workout'
+import type { Workout, WorkoutType, Pace, Exercise, WarmupBlock, WarmupTemplate } from '@/types/workout'
+
+// Names shown to the user; the internal ids (hiit, circuit, run) stay the same in stored data
+export const TYPE_LABEL: Record<WorkoutType, string> = { circuit: 'Workout Builder', hiit: 'Interval Timer', run: 'Run / Walk' }
+export const TYPE_ORDER: WorkoutType[] = ['circuit', 'hiit', 'run']
 
 export const PACES: Pace[] = ['walk', 'jog', 'run']
 export const PACE_LABEL: Record<Pace, string> = { walk: 'Walk', jog: 'Jog', run: 'Run' }
