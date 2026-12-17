@@ -13,7 +13,7 @@ import { goHome } from '@/lib/nav'
 import { roundValues } from '@/lib/exerciseModel'
 import { buildPlayerModel, describeExercise, fmtClock, phaseColor, phaseLabel, segExercise, workColor, PHASE_COLOR, type PlayerSegment } from '@/lib/playerModel'
 import { CompletionScreen } from './CompletionScreen'
-import { CloseIcon, SoundIcon, PrevIcon, NextIcon, PlayIcon, PauseIcon, CheckIcon, FullscreenIcon } from './icons'
+import { CloseIcon, SoundIcon, PrevIcon, NextIcon, PlayIcon, PauseIcon, CheckIcon, FullscreenIcon, StopwatchIcon } from './icons'
 
 function TimingDebugPanel() {
   const lines = useSyncExternalStore(subscribeTimingLog, getTimingLog, getTimingLog)
@@ -273,6 +273,23 @@ export function TimerDisplay({ workout }: Props) {
     </div>
   )
 
+  // Reps mode: the reps are the big number, the elapsed time a small pill
+  const repsView = (
+    <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center px-5">
+      <p className="text-white font-bold leading-[1.08] tracking-tight line-clamp-2" style={{ fontSize: titleSize(title, 40) }}>{title}</p>
+      <p className="tabular-nums leading-none mt-2" style={{ fontSize: bigFont(String(cur?.reps ?? ''), 168, 46), fontWeight: 900, color, letterSpacing: '-0.04em' }}>
+        {cur?.reps}
+      </p>
+      <p className="font-bold" style={{ fontSize: 32, color }}>{['reps', kg(cur?.weight)].filter(Boolean).join(' · ')}</p>
+      <div className="flex items-center gap-2 rounded-full px-4 mt-4" style={{ height: 40, backgroundColor: 'rgba(255,255,255,0.08)' }}
+        aria-label={`${fmtClock(timer.timeRemaining)} on this exercise`}>
+        <StopwatchIcon size={18} />
+        <span className="text-white font-bold tabular-nums" style={{ fontSize: 18 }}>{fmtClock(timer.timeRemaining)}</span>
+      </div>
+      {secondaryLinks && <div className="mt-3">{secondaryLinks}</div>}
+    </div>
+  )
+
   const interludeView = (
     <div className="flex-1 min-h-0 flex flex-col px-5">
       <div className="flex-1 flex flex-col items-center justify-center text-center">
@@ -312,8 +329,8 @@ export function TimerDisplay({ workout }: Props) {
 
   const doneButton = timer.isOpen && (
     <button onClick={handleAdvance} className="w-full rounded-full flex items-center justify-center gap-2.5 font-bold transition-transform active:scale-[0.98]"
-      style={{ height: 72, fontSize: 20, backgroundColor: color, color: '#0a0a14' }}>
-      Done <CheckIcon size={22} />
+      style={{ height: 80, fontSize: 24, backgroundColor: color, color: '#0a0a14' }}>
+      Done <CheckIcon size={26} />
     </button>
   )
 
@@ -325,13 +342,29 @@ export function TimerDisplay({ workout }: Props) {
       <div className="absolute inset-x-0 bottom-0 pointer-events-none" style={{ height: `${progress * 100}%`, backgroundColor: tint(color, fillPct), transition: 'height 1s linear' }} />
       <div className="relative z-10 flex flex-col h-full">
         {header}
-        {layout === 'interlude' ? interludeView : exerciseView}
-        <div className="shrink-0 px-5 flex flex-col gap-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
-          {(layout !== 'interlude' || timer.isWarmup) && secondaryLinks}
-          {layout !== 'interlude' && nextCard}
-          {doneButton}
-          {controls}
-        </div>
+        {timer.isOpen ? repsView : layout === 'interlude' ? interludeView : exerciseView}
+        {timer.isOpen ? (
+          // NEXT · 16px · Done (the only filled button) · 28px · prev / outlined pause / next
+          <div className="shrink-0 px-5 flex flex-col" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
+            {nextCard}
+            <div style={{ marginTop: 16 }}>{doneButton}</div>
+            <div className="flex items-center justify-between" style={{ marginTop: 28 }}>
+              {roundBtn(80, handlePrev, 'Previous', <PrevIcon size={28} />)}
+              <button onClick={handleToggle} aria-label={timer.isRunning ? 'Pause' : 'Play'}
+                className="rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
+                style={{ width: 88, height: 88, border: `2px solid ${color}`, backgroundColor: `${color}38`, color: '#fff' }}>
+                {timer.isRunning ? <PauseIcon size={30} /> : <PlayIcon size={30} />}
+              </button>
+              {roundBtn(80, handleNext, 'Next', <NextIcon size={28} />)}
+            </div>
+          </div>
+        ) : (
+          <div className="shrink-0 px-5 flex flex-col gap-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
+            {(layout !== 'interlude' || timer.isWarmup) && secondaryLinks}
+            {layout !== 'interlude' && nextCard}
+            {controls}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -395,8 +428,21 @@ export function TimerDisplay({ workout }: Props) {
         {label}{model.rounds > 1 ? ` · Round ${model.round}/${model.rounds}` : ''}
       </p>
       <p className="text-white font-black leading-[1.05] tracking-tight mt-2 line-clamp-2" style={{ fontSize: 'clamp(44px, 5vw, 76px)' }}>{title}</p>
-      {detail && <p className="font-bold mt-1" style={{ fontSize: 'clamp(24px, 2.4vw, 36px)', color }}>{detail}</p>}
-      <p className="font-black tabular-nums leading-none mt-4" style={{ fontSize: deskBig, color: glow(color), letterSpacing: '-0.04em' }}>{fmtClock(timer.timeRemaining)}</p>
+      {timer.isOpen ? (
+        <>
+          <p className="tabular-nums leading-none mt-4" style={{ fontSize: deskBig, fontWeight: 900, color, letterSpacing: '-0.04em' }}>{cur?.reps}</p>
+          <p className="font-bold" style={{ fontSize: 'clamp(32px, 3vw, 44px)', color }}>{['reps', kg(cur?.weight)].filter(Boolean).join(' · ')}</p>
+          <div className="flex items-center gap-2 rounded-full px-5 mt-4" style={{ height: 44, backgroundColor: 'rgba(255,255,255,0.08)' }}>
+            <StopwatchIcon size={20} />
+            <span className="text-white font-bold tabular-nums text-xl">{fmtClock(timer.timeRemaining)}</span>
+          </div>
+        </>
+      ) : (
+        <>
+          {detail && <p className="font-bold mt-1" style={{ fontSize: 'clamp(24px, 2.4vw, 36px)', color }}>{detail}</p>}
+          <p className="font-black tabular-nums leading-none mt-4" style={{ fontSize: deskBig, color: glow(color), letterSpacing: '-0.04em' }}>{fmtClock(timer.timeRemaining)}</p>
+        </>
+      )}
     </div>
   )
 
