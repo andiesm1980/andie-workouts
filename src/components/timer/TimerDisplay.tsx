@@ -9,7 +9,7 @@ import { usesGroups } from '@/lib/workoutUtils'
 import { haptic } from '@/lib/haptics'
 import { useWorkoutStore } from '@/store/workoutStore'
 import type { Workout } from '@/types/workout'
-import { goHome } from '@/lib/nav'
+import { goHome, goBackTo } from '@/lib/nav'
 import { roundValues } from '@/lib/exerciseModel'
 import { buildPlayerModel, describeExercise, fmtClock, phaseColor, phaseLabel, segExercise, workColor, PHASE_COLOR, type PlayerSegment } from '@/lib/playerModel'
 import { CompletionScreen } from './CompletionScreen'
@@ -111,7 +111,8 @@ export function TimerDisplay({ workout }: Props) {
   const handleSkipWarmup = () => { haptic('tap'); setWarmupSkipped(true); timer.skipWarmup() }
   const handleAddTime = () => { haptic('tap'); timer.addTime(15) }
   const handleRestart = () => { setWarmupSkipped(false); sessionIdRef.current = null; setSessionId(null); timer.reset() }
-  const handleQuit = () => { timer.reset(); goHome(router) }
+  // Quit goes back to this workout's editor, not all the way home
+  const handleQuit = () => { timer.reset(); goBackTo(router, `/workout/${workout.id}`) }
 
   // Keyboard (tablets and desktops): Space play/pause, arrows prev/next, F full screen
   useEffect(() => {
